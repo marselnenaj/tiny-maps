@@ -541,6 +541,12 @@ function layers({ radar = false } = {}) {
     ...[-1, 1].map((side) => ({ id: `ubahn-schiene${side}`, type: "line", source: "ubahn", minzoom: 16.5, filter: ["all", ["!=", ["get", "via"], 1], ON_RAILS], layout: { "line-join": "round" },
       paint: { "line-color": "#3F4650", "line-opacity": ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", OG, 1, .25]], "line-width": ["interpolate", ["exponential", 2], ["zoom"], 16.5, 0.8, 21, 4],
                "line-offset": M(side * 0.72) } })));
+  if (!radar) L.push(
+    { id: "route-alt-casing", type: "line", source: "route-alt", layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": "#090F1A", "line-opacity": 0.65, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 5, 16, 10] } },
+    { id: "route-alt", type: "line", source: "route-alt", layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": "#8FA3BD", "line-opacity": 0.85, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 3, 16, 6], "line-dasharray": [2.2, 1.6] } }
+  );
   L.push({ id: "route-casing", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": "#FFFFFF", "line-width": radar ? 7 : ["interpolate", ["linear"], ["zoom"], 10, 5, 16, 11] } },
   { id: "route", type: "line", source: "route", filter: ["!=", ["get", "mode"], "fuss"], layout: { "line-cap": "round", "line-join": "round" },
@@ -580,6 +586,7 @@ function style({ radar = false } = {}) {
       ubahn: { type: "geojson", data: D("lines") },
       bim: { type: "geojson", data: empty },
       route: { type: "geojson", data: empty },
+      ...(!radar ? { "route-alt": { type: "geojson", data: empty } } : {}),
     },
     ...(radar ? {} : { glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf" }),
     layers: layers({ radar }),
@@ -1096,6 +1103,7 @@ if (!ISLE) fetch(`/data/at/outline.json?v=${DV}`).then((r) => r.json()).then((fc
 // saved places, the traffic lights and the speed cameras have their own layers and stay); on foot all as before.
 // Set by startNav and stopNav; the legend's choice (shown) and the link stay as they are
 let navKinds = null;
+let openOnly = false;
 function poiFilter(i) {
   if (navKinds) {
     if (POI_LAYERS[i] === "pois-w") return navKinds.length && AT_AREA ? ["all", ["in", WORLD_KIND, ["literal", navKinds]], ["!", ["within", AT_AREA]]] : NONE;
@@ -1104,22 +1112,23 @@ function poiFilter(i) {
   }
   // airports of the world from the tiles (those in Austria come with our own data): the ones with an IATA code
   if (POI_LAYERS[i] === "flughafen-w") {
-    if (!AT_AREA || (shown && !shown.has("flughafen"))) return NONE;
+    if (openOnly || !AT_AREA || (shown && !shown.has("flughafen"))) return NONE;
     return ["all", ["has", "iata"], ["match", ["get", "class"], ["international", "public", "regional"], true, false], ["!", ["within", AT_AREA]]];
   }
   if (POI_LAYERS[i] === "pois-w") {
-    if (!AT_AREA || (shown && !shown.size)) return NONE;
+    if (openOnly || !AT_AREA || (shown && !shown.size)) return NONE;
     const kinds = shown ? ["in", WORLD_KIND, ["literal", [...shown]]] : ["all", ["!=", WORLD_KIND, ""], ["!", ["in", WORLD_KIND, ["literal", [...DIETS]]]]];
     // a swimming pool in the tiles is mostly someone's garden pool: only named ones (public baths) get a blip
     const notPrivatePool = ["any", ["!=", ["get", "subclass"], "swimming_pool"], ["has", "name"]];
     return ["all", kinds, notPrivatePool, ...(shown ? [] : [WORLD_THIN]), ["!", ["within", AT_AREA]]];
   }
-  if (!shown) return ["all", ["==", ["get", "t"], i], ["!", ["in", ["get", "k"], ["literal", [...DIETS]]]], ["any", ["!=", ["get", "k"], "bus"], [">=", ["zoom"], BUS_FROM]]];
+  const openCond = openOnly ? [["==", ["get", "op"], 1]] : [];
+  if (!shown) return ["all", ...openCond, ["==", ["get", "t"], i], ["!", ["in", ["get", "k"], ["literal", [...DIETS]]]], ["any", ["!=", ["get", "k"], "bus"], [">=", ["zoom"], BUS_FROM]]];
   if (!shown.size) return NONE;
   const pick = ["in", ["get", "k"], ["literal", [...shown]]];
   // with only a few kinds chosen there is room to show them from any distance, all in the top layer
-  if (shown.size <= 3) return i === 0 ? pick : NONE;
-  return ["all", ["==", ["get", "t"], i], pick];
+  if (shown.size <= 3) return i === 0 ? (openOnly ? ["all", ...openCond, pick] : pick) : NONE;
+  return ["all", ...openCond, ["==", ["get", "t"], i], pick];
 }
 function writeShowToLink() {
   const p = hashParams();
@@ -1299,7 +1308,18 @@ function buildLegend() {
   };
   const all = row(null, tr("Alle"), 0, null);
   all.className = "list-all";
-  list.append(all, favLegend(), eventsLegend());
+  const quick = document.createElement("li");
+  quick.className = "leg-quick";
+  const openBtn = Object.assign(document.createElement("button"), { type: "button", className: "leg-qbtn", id: "openNowBtn", textContent: tr("Jetzt offen") });
+  openBtn.setAttribute("aria-pressed", "false");
+  openBtn.title = tr("Nur Orte mit geöffneten Öffnungszeiten anzeigen");
+  openBtn.addEventListener("click", () => toggleOpenOnly());
+  const parkBtn = Object.assign(document.createElement("button"), { type: "button", className: "leg-qbtn", id: "parkPinBtn", textContent: tr("Parkplatz") });
+  parkBtn.title = tr("Aktuellen Standort als Parkplatz merken oder zum Auto navigieren");
+  parkBtn.addEventListener("click", () => handleParkPinClick());
+  quick.append(openBtn, parkBtn);
+  list.append(quick, all, favLegend(), eventsLegend());
+  syncParkedPin();
   renderFavList();
   const cityLinks = () => {
     const h = document.createElement("li"); h.className = "group"; h.textContent = tr(TILE_MODE ? "Städte mit allen Details" : "Andere Städte");
@@ -1324,23 +1344,33 @@ function buildLegend() {
     // colour, the source's name where the other rows have their counts; on the world page a click flies there
     const live = Object.entries(FEEDS).filter(([, f]) => f.page === "world");
     if (!live.length) return;
-    const lh = document.createElement("li"); lh.className = "group is-live"; lh.textContent = tr("Öffis in Europa");
-    list.append(lh, ...live.map(([slug, f]) => {
-      const li = document.createElement("li"), a = document.createElement("a");
-      a.className = "kind city-link is-live"; a.href = `/${slug}`;
-      if (FOCUS?.slug === slug) a.dataset.here = "1";
-      if (WORLD) a.addEventListener("click", (e) => {
-        if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
-        e.preventDefault();
-        map.flyTo({ center: f.start, zoom: innerWidth < 640 ? f.zoom - 1 : f.zoom, pitch: innerWidth < 640 ? 0 : 56, bearing: innerWidth < 640 ? 0 : -22, duration: reduceMotion ? 0 : 3200, curve: 1.4, essential: true });
-        history.replaceState(history.state, "", `/${slug}${location.search}${location.hash}`);
-        for (const x of list.querySelectorAll(".city-link.is-live")) x.dataset.here = x === a ? "1" : "";
-      });
-      const dot = document.createElement("span"); dot.className = "dot"; dot.style.setProperty("--op", f.colours?.bus || "#FF3D8F");
-      const t = document.createElement("span"); t.className = "label"; t.textContent = placeName(f.name);
-      const n = document.createElement("span"); n.className = "n"; n.textContent = f.source || "";
-      a.append(dot, t, n); li.append(a); return li;
-    }));
+    const regionOf = ([, f]) => {
+      const lon = f.start?.[0] ?? 0;
+      if (lon < -25) return "Öffis in Amerika";
+      if (lon > 45) return "Öffis in Asien";
+      return "Öffis in Europa";
+    };
+    for (const region of ["Öffis in Europa", "Öffis in Amerika", "Öffis in Asien"]) {
+      const part = live.filter((e) => regionOf(e) === region);
+      if (!part.length) continue;
+      const lh = document.createElement("li"); lh.className = "group is-live"; lh.textContent = tr(region);
+      list.append(lh, ...part.map(([slug, f]) => {
+        const li = document.createElement("li"), a = document.createElement("a");
+        a.className = "kind city-link is-live"; a.href = `/${slug}`;
+        if (FOCUS?.slug === slug) a.dataset.here = "1";
+        if (WORLD) a.addEventListener("click", (e) => {
+          if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+          e.preventDefault();
+          map.flyTo({ center: f.start, zoom: innerWidth < 640 ? f.zoom - 1 : f.zoom, pitch: innerWidth < 640 ? 0 : 56, bearing: innerWidth < 640 ? 0 : -22, duration: reduceMotion ? 0 : 3200, curve: 1.4, essential: true });
+          history.replaceState(history.state, "", `/${slug}${location.search}${location.hash}`);
+          for (const x of list.querySelectorAll(".city-link.is-live")) x.dataset.here = x === a ? "1" : "";
+        });
+        const dot = document.createElement("span"); dot.className = "dot"; dot.style.setProperty("--op", f.colours?.bus || "#FF3D8F");
+        const t = document.createElement("span"); t.className = "label"; t.textContent = placeName(f.name);
+        const n = document.createElement("span"); n.className = "n"; n.textContent = f.source || "";
+        a.append(dot, t, n); li.append(a); return li;
+      }));
+    }
   };
   if (TILE_MODE) cityLinks();
   GROUPS.forEach((g, gi) => {
@@ -1609,9 +1639,15 @@ function clearWaypoint() {
   $("goalInput").value = "";
   $("tripDist").textContent = "";   // (or the last route's time and length waits for the next planner)
   $("tripOptions").hidden = true; $("tripAsk").hidden = true;
+  $("tripAlong").hidden = true; $("tripAlongRes").hidden = true;
+  $("tripGpx").hidden = true;
+  routeAlts = []; routeAltSel = 0; alongKind = "";
+  viaStops = []; renderViaStops();
+  map.getSource("route-alt")?.setData(empty);
   transitSeq++;
   tripBusy(false);
   clearTransit();
+  stopTransitAlarm();
   $("tripLegs").hidden = true;
   wpMarker.remove();
   setRoute(null);
@@ -1657,6 +1693,286 @@ function rounded(line) {
 }
 let routeLine = null;   // the route on screen, for the chargers on the way
 let routeFacts = null;  // its length and time, for a shared link's preview
+let routeAlts = [];     // up to 3 alternative routes for car/bike/foot
+let routeAltSel = 0;    // index into routeAlts
+let viaStops = [];      // up to 3 intermediate stops [{ pos, name }]
+let viaMarkers = [];
+let pickingVia = false;
+let alongKind = "";
+const ROUTE_OPT_DEFS = {
+  auto: [
+    ["notoll", "Ohne Maut"],
+    ["nohw", "Ohne Autobahn"],
+    ["nolights", "Wenig Ampeln"],
+    ["noferry", "Ohne Fähren"],
+  ],
+  rad: [
+    ["flat", "Geringe Steigung"],
+    ["nolights", "Wenig Ampeln"],
+    ["noferry", "Ohne Fähren"],
+  ],
+  fuss: [
+    ["flat", "Geringe Steigung"],
+    ["nolights", "Wenig Ampeln"],
+  ],
+};
+const routeOpts = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem("tv-route-opts") || "{}");
+    return raw && typeof raw === "object" ? raw : {};
+  } catch { return {}; }
+})();
+function activeOptsFor(mode = tripMode) {
+  const defs = ROUTE_OPT_DEFS[mode] || [];
+  return defs.map(([k]) => k).filter((k) => !!routeOpts[mode + ":" + k]);
+}
+function optsQuery(profile) {
+  const mode = profile === "bike" ? "rad" : profile === "foot" ? "fuss" : "auto";
+  const list = activeOptsFor(mode);
+  return list.length ? `&opts=${list.join(",")}` : "";
+}
+function viaQuery() {
+  return viaStops.length ? `&via=${viaStops.map((v) => fmtCoord(v.pos)).join(";")}` : "";
+}
+function renderRouteOpts() {
+  const box = $("tripOpts");
+  if (!box) return;
+  const defs = ROUTE_OPT_DEFS[tripMode];
+  if (!defs || !defs.length) { box.hidden = true; box.replaceChildren(); return; }
+  box.hidden = false;
+  box.replaceChildren(...defs.map(([key, label]) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "trip-opt", textContent: tr(label) });
+    const on = !!routeOpts[tripMode + ":" + key];
+    b.setAttribute("aria-pressed", String(on));
+    b.addEventListener("click", () => {
+      routeOpts[tripMode + ":" + key] = !routeOpts[tripMode + ":" + key];
+      try { localStorage.setItem("tv-route-opts", JSON.stringify(routeOpts)); } catch {}
+      b.setAttribute("aria-pressed", String(!!routeOpts[tripMode + ":" + key]));
+      if (waypoint && !nav.on) updateRoute();
+    });
+    return b;
+  }));
+}
+function syncViaMarkers() {
+  for (const m of viaMarkers) m.remove();
+  viaMarkers = viaStops.map((v, idx) => {
+    const el = Object.assign(document.createElement("div"), { className: "via-pin", textContent: String(idx + 1), title: tr("Zwischenstopp entfernen: {name}", { name: v.name || tr("Stopp") }) });
+    el.addEventListener("click", (e) => { e.stopPropagation(); removeViaStop(idx); });
+    return new maplibregl.Marker({ element: el, anchor: "center", subpixelPositioning: true }).setLngLat(v.pos).addTo(map);
+  });
+}
+function renderViaStops() {
+  const box = $("tripVias");
+  if (!box) return;
+  syncViaMarkers();
+  const addBtn = $("tripAddVia");
+  if (addBtn) addBtn.hidden = tripMode === "oeffi" || viaStops.length >= 3;
+  if (!viaStops.length || tripMode === "oeffi") { box.hidden = true; box.replaceChildren(); return; }
+  box.hidden = false;
+  box.replaceChildren(...viaStops.map((v, idx) => {
+    const row = Object.assign(document.createElement("div"), { className: "trip-via" });
+    const dot = Object.assign(document.createElement("span"), { className: "end-dot" });
+    const nm = Object.assign(document.createElement("span"), { className: "trip-via-name", textContent: v.name || tr("Zwischenstopp {n}", { n: idx + 1 }) });
+    const rm = Object.assign(document.createElement("button"), { type: "button", className: "trip-via-rm", title: tr("Stopp entfernen"), innerHTML: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg>' });
+    rm.addEventListener("click", () => removeViaStop(idx));
+    row.append(dot, nm, rm);
+    return row;
+  }));
+}
+function addViaStop(pos, name) {
+  if (viaStops.length >= 3) { flash(tr("Maximal 3 Zwischenstopps möglich.")); return; }
+  viaStops.push({ pos: pos.slice(), name: name || tr("Zwischenstopp") });
+  renderViaStops();
+  if (waypoint && !nav.on) updateRoute();
+}
+function removeViaStop(idx) {
+  viaStops.splice(idx, 1);
+  renderViaStops();
+  if (waypoint && !nav.on) updateRoute();
+}
+function swapStartGoal() {
+  const o = origin();
+  if (!o || !waypoint) return;
+  const oldGoal = { pos: waypoint.pos.slice(), name: waypoint.name || $("goalInput").value.trim() || tr("Ziel") };
+  const oldStartName = startPick?.name || tr("Mein Standort");
+  viaStops.reverse();
+  renderViaStops();
+  startPick = { pos: oldGoal.pos, name: oldGoal.name };
+  startToLink();
+  startMarker.setLngLat(oldGoal.pos).addTo(map);
+  setStartField(oldGoal.name);
+  setWaypoint(o.slice(), oldStartName);
+}
+function exportRouteGpx() {
+  const r = routeAlts[routeAltSel] || (routeLine ? { line: routeLine, metres: routeFacts?.metres || 0 } : null);
+  if (!r?.line?.length) return;
+  const esc = (s) => String(s || "").replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c]));
+  const name = `${startPick?.name || "Start"} -> ${waypoint?.name || "Ziel"}`;
+  const trkpts = r.line.map(([lon, lat]) => `      <trkpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}"></trkpt>`).join("\n");
+  const wpts = viaStops.map((v, i) => `  <wpt lat="${v.pos[1].toFixed(6)}" lon="${v.pos[0].toFixed(6)}"><name>${esc(v.name || `Stopp ${i + 1}`)}</name></wpt>`).join("\n");
+  const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="tiny maps (maps.nenaj.at)" xmlns="http://www.topografix.com/GPX/1/1">\n${wpts ? wpts + "\n" : ""}  <trk>\n    <name>${esc(name)}</name>\n    <trkseg>\n${trkpts}\n    </trkseg>\n  </trk>\n</gpx>\n`;
+  const blob = new Blob([gpx], { type: "application/gpx+xml" });
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `tiny-maps-route-${Date.now()}.gpx` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  flash(tr("GPX-Route gespeichert."));
+}
+function renderElevSvg(elev) {
+  if (!elev?.pts || elev.pts.length < 2) return null;
+  const pts = elev.pts, min = Math.min(...pts), max = Math.max(...pts), span = Math.max(8, max - min);
+  const w = 160, h = 22;
+  const coords = pts.map((v, i) => [+(i * w / (pts.length - 1)).toFixed(1), +(h - 2 - ((v - min) / span) * (h - 5)).toFixed(1)]);
+  const poly = coords.map(([x, y]) => `${x},${y}`).join(" ");
+  const area = `0,${h} ${poly} ${w},${h}`;
+  const wrap = Object.assign(document.createElement("div"), { className: "opt-elev" });
+  wrap.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polygon points="${area}" fill="rgba(255,61,143,0.18)"/><polyline points="${poly}" fill="none" stroke="#FF3D8F" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+  const txt = Object.assign(document.createElement("span"), { className: "opt-elev-txt", textContent: `+${elev.up} m / -${elev.down} m` });
+  wrap.append(txt);
+  return wrap;
+}
+function drawAltLines() {
+  const src = map.getSource("route-alt");
+  if (!src) return;
+  if (!routeAlts || routeAlts.length < 2 || nav.on) { src.setData(empty); return; }
+  const features = routeAlts.map((r, i) => i === routeAltSel ? null : ({
+    type: "Feature",
+    geometry: { type: "LineString", coordinates: rounded(r.line) },
+    properties: { idx: i },
+  })).filter(Boolean);
+  src.setData({ type: "FeatureCollection", features });
+}
+function renderRouteAlts() {
+  const box = $("tripOptions");
+  if (!box) return;
+  drawAltLines();
+  const hasRich = routeAlts.length > 1 || routeAlts.some((r) => r.elev || (r.tags && Object.keys(r.tags).length));
+  if (!routeAlts.length || !hasRich) { box.hidden = true; return; }
+  const mode = tripMode, opts = activeOptsFor(mode);
+  const minSec = Math.min(...routeAlts.map((r) => r.seconds));
+  box.replaceChildren(...routeAlts.map((r, i) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "opt is-route" });
+    b.setAttribute("aria-pressed", String(i === routeAltSel));
+    const head = Object.assign(document.createElement("div"), { className: "opt-rhead" });
+    head.append(
+      Object.assign(document.createElement("span"), { className: "opt-rtime", textContent: fmtTime(r.seconds) }),
+      Object.assign(document.createElement("span"), { className: "opt-rdist", textContent: fmtDist(r.metres) }),
+    );
+    const tags = Object.assign(document.createElement("div"), { className: "opt-rtags" });
+    const addTag = (text, cls = "") => tags.append(Object.assign(document.createElement("span"), { className: "opt-rtag " + cls, textContent: tr(text) }));
+    if (r.seconds === minSec && routeAlts.length > 1) addTag("Schnellste", "is-ok");
+    if (mode === "auto") {
+      if (r.tags?.toll) addTag("Maut", "is-warn");
+      else if (opts.includes("notoll") || routeAlts.some((x) => x.tags?.toll)) addTag("Mautfrei", "is-ok");
+      if (r.tags?.highway) addTag("Autobahn");
+    }
+    if (r.tags?.ferry) addTag("Fähre", "is-warn");
+    if (opts.includes("flat")) addTag("Geringe Steigung", "is-ok");
+    if (opts.includes("nolights")) addTag("Wenig Ampeln", "is-ok");
+    if (r.walk?.length) addTag("Stück schieben", "is-warn");
+    b.append(head);
+    if (tags.childNodes.length) b.append(tags);
+    const ev = renderElevSvg(r.elev);
+    if (ev) b.append(ev);
+    b.addEventListener("click", () => selectRouteAlt(i));
+    return b;
+  }));
+  box.hidden = false;
+}
+function selectRouteAlt(idx) {
+  if (!routeAlts[idx]) return;
+  routeAltSel = idx;
+  const r = routeAlts[idx];
+  setRoute(r);
+  const label = wpEl.querySelector(".wp-label");
+  if (label) label.textContent = fmtDist(r.metres);
+  $("tripDist").textContent = `${fmtTime(r.seconds)}, ${fmtDist(r.metres)}` + (r.walk?.length ? tr(", letztes Stück schieben") : "");
+  renderRouteAlts();
+  renderAlongBar(r);
+}
+function stopsAlongLine(line, seconds, profile, kind, doneM = 0) {
+  if (!line || line.length < 2) return [];
+  const cum = [0];
+  for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + dist(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]));
+  const total = cum[cum.length - 1];
+  const car = profile === "car", pace = profile === "foot" ? 1.3 : profile === "bike" ? 4.2 : 8.3;
+  const reach = car ? 1200 : profile === "bike" ? 500 : 280, c = CATS.findIndex((k) => k.key === kind);
+  if (c < 0) return [];
+  let i0 = 0; while (i0 < cum.length - 2 && cum[i0 + 1] < doneM) i0++;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = i0; i < line.length; i++) { x0 = Math.min(x0, line[i][0]); x1 = Math.max(x1, line[i][0]); y0 = Math.min(y0, line[i][1]); y1 = Math.max(y1, line[i][1]); }
+  const mx = reach / KX, my = reach / KY, out = [], goal = waypoint?.pos;
+  for (const f of FEATS) {
+    if (f.properties.c !== c) continue;
+    const p = f.geometry.coordinates;
+    if (p[0] < x0 - mx || p[0] > x1 + mx || p[1] < y0 - my || p[1] > y1 + my) continue;
+    if (goal && dist(p[0], p[1], goal[0], goal[1]) < 40) continue;
+    let off = Infinity, at = 0;
+    for (let i = i0; i < line.length - 1; i++) {
+      const ax = (line[i][0] - p[0]) * KX, ay = (line[i][1] - p[1]) * KY, dx = (line[i + 1][0] - line[i][0]) * KX, dy = (line[i + 1][1] - line[i][1]) * KY, len2 = dx * dx + dy * dy;
+      const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0, d = Math.hypot(ax + dx * t, ay + dy * t);
+      if (d < off) { off = d; at = cum[i] + (cum[i + 1] - cum[i]) * t; }
+    }
+    const ahead = at - doneM;
+    if (off > reach || ahead < (car ? 100 : -20)) continue;
+    const secs = (2 * off * 1.35) / pace + (car ? 45 : 0);
+    out.push({ name: f.properties.name || catLabel(CATS[c].key, CATS[c].label), pos: p.slice(), off, ahead: Math.max(0, ahead), secs, min: Math.max(1, Math.round(secs / 60)), f });
+  }
+  const speed = total > 0 && seconds ? total / seconds : pace;
+  out.sort((a, b) => a.secs + (0.1 * a.ahead) / speed - (b.secs + (0.1 * b.ahead) / speed));
+  const pick = [];
+  for (const it of out) { if (!pick.some((q) => q.name === it.name && dist(q.pos[0], q.pos[1], it.pos[0], it.pos[1]) < 150)) pick.push(it); if (pick.length === 4) break; }
+  return pick;
+}
+function renderAlongBar(r) {
+  const wrap = $("tripAlong"), chips = $("tripAlongChips"), res = $("tripAlongRes");
+  if (!wrap || !chips || !res) return;
+  if (!r?.line?.length || tripMode === "oeffi" || nav.on || !FEATS.length) { wrap.hidden = true; res.hidden = true; return; }
+  const kinds = tripMode === "auto"
+    ? [["laden", "E-Laden"], ["tanke", "Tanken"], ["supermarkt", "Supermarkt"], ["cafe", "Kaffee"], ["wc", "WC"]]
+    : [["cafe", "Kaffee"], ["supermarkt", "Supermarkt"], ["baeckerei", "Bäckerei"], ["trinkbrunnen", "Wasser"], ["wc", "WC"]];
+  const avail = kinds.filter(([k]) => CATS.some((c) => c.key === k));
+  if (!avail.length) { wrap.hidden = true; return; }
+  wrap.hidden = false;
+  const showResults = () => {
+    if (!alongKind) { res.hidden = true; res.replaceChildren(); return; }
+    const hits = stopsAlongLine(r.line, r.seconds, r.profile || navProfile(), alongKind, 0);
+    res.hidden = false;
+    if (!hits.length) {
+      res.replaceChildren(Object.assign(document.createElement("div"), { className: "along-row", textContent: tr("Nichts direkt an dieser Route gefunden.") }));
+      return;
+    }
+    res.replaceChildren(...hits.map((it) => {
+      const row = Object.assign(document.createElement("div"), { className: "along-row" });
+      row.append(
+        Object.assign(document.createElement("span"), { className: "along-name", textContent: it.name }),
+        Object.assign(document.createElement("span"), { className: "along-det", textContent: `+${it.min} min` }),
+      );
+      const add = Object.assign(document.createElement("button"), { type: "button", className: "along-add", textContent: tr("+ Stopp") });
+      add.addEventListener("click", () => { alongKind = ""; res.hidden = true; addViaStop(it.pos, it.name); });
+      row.append(add);
+      return row;
+    }));
+  };
+  chips.replaceChildren(...avail.map(([k, label]) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "trip-along-chip", textContent: tr(label) });
+    b.setAttribute("aria-pressed", String(alongKind === k));
+    b.addEventListener("click", () => {
+      alongKind = alongKind === k ? "" : k;
+      for (const x of chips.querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b && alongKind === k));
+      showResults();
+    });
+    return b;
+  }));
+  showResults();
+}
+$("tripAddVia")?.addEventListener("click", () => {
+  if (viaStops.length >= 3) return;
+  pickingVia = true;
+  map.getCanvas().style.cursor = "crosshair";
+  flash(tr("Tippe auf die Karte, um einen Zwischenstopp hinzuzufügen."));
+});
+$("tripSwap")?.addEventListener("click", swapStartGoal);
+$("tripGpx")?.addEventListener("click", exportRouteGpx);
 function setRoute(r) {
   routeLine = r?.line || null;
   routeFacts = r ? { metres: r.metres || 0, seconds: r.seconds || 0 } : null;
@@ -1680,10 +1996,16 @@ let worksReady = Promise.resolve();   // (the roadworks on the route on screen a
 // far from any street in the graph, or no way found) the FOSSGIS OSRM server through our Worker. Never a straight line.
 let carSeq = 0;
 async function osrmRoute(from, to, profile = "car") {
-  const r = await api(`/api/route?profile=${profile}&from=${fmtCoord(from)}&to=${fmtCoord(to)}${SCOPE}${accessQuery(profile)}`, 600000);
+  const wantElev = profile === "bike" || profile === "foot" || activeOptsFor(tripMode).includes("flat") ? "&elev=1" : "";
+  const wantAlt = !viaStops.length ? "&alt=1" : "";
+  const r = await api(`/api/route?profile=${profile}&from=${fmtCoord(from)}&to=${fmtCoord(to)}${viaQuery()}${SCOPE}${accessQuery(profile)}${optsQuery(profile)}${wantAlt}${wantElev}`, 600000);
   if (!r.ok) return null;
   const d = await r.json();
-  return d.line?.length > 1 ? { line: d.line, metres: d.metres, seconds: d.seconds, walk: d.walk || [], profile } : null;
+  if (!d.line || d.line.length < 2) return null;
+  const routes = Array.isArray(d.routes) && d.routes.length
+    ? d.routes.map((x) => ({ line: x.line, metres: x.metres, seconds: x.seconds, walk: x.walk || [], tags: x.tags || {}, elev: x.elev || null, profile }))
+    : [{ line: d.line, metres: d.metres, seconds: d.seconds, walk: d.walk || [], tags: d.tags || {}, elev: d.elev || null, profile }];
+  return { primary: routes[0], routes };
 }
 const fmtTime = (sec) => { const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 // the planner asks again (another time, mode, start or goal, the half-minute refresh): what it shows stays where it
@@ -1710,36 +2032,45 @@ async function updateRoute() {
   $("trip").hidden = false;
   setGoalField(waypoint.name || tr("Punkt auf der Karte"));
   $("tripCharge").hidden = WORLD || tripMode !== "auto";
+  renderRouteOpts();
+  renderViaStops();
   syncOeffiMode();
   if (!origin()) { askStart(); return; }
   $("tripAsk").hidden = true;
   $("navGo").hidden = true;
-  if (tripMode === "oeffi") { transitRoute(); return; }
+  if (tripMode === "oeffi") { $("tripAlong").hidden = true; $("tripGpx").hidden = true; map.getSource("route-alt")?.setData(empty); transitRoute(); return; }
   const seq = ++carSeq, wp = waypoint;
   const label = wpEl.querySelector(".wp-label");
   await graphReady().catch(() => {});
   const profile = tripMode === "rad" ? "bike" : tripMode === "fuss" ? "foot" : "car";
-  // the built-in street graph is for cars; bikes and feet always ask the FOSSGIS servers
   const from = origin();
   if (!from) { askStart(); return; }
-  let r = profile === "car" && G?.n ? route(from, wp.pos) : null;
-  if (r && (r.snapA > 60 || r.snapB > 60)) r = null; // more than a few steps off the graph: ask OSRM, it snaps to the real street
-  if (!r) {
-    $("tripDist").textContent = tr("suche...");
-    r = await osrmRoute(from, wp.pos, profile).catch(() => null);
+  $("tripDist").textContent = tr("suche...");
+  const apiRes = await osrmRoute(from, wp.pos, profile).catch(() => null);
+  let routes = apiRes?.routes || [];
+  let r = apiRes?.primary || null;
+  // offline or rate-limited fallback: use built-in city car graph when no special options or vias are active
+  if (!r && profile === "car" && !viaStops.length && !activeOptsFor("auto").length && G?.n) {
+    const local = route(from, wp.pos);
+    if (local && local.snapA <= 60 && local.snapB <= 60) { r = { ...local, profile: "car", walk: [], tags: {}, elev: null }; routes = [r]; }
   }
   if (seq !== carSeq || waypoint !== wp) return;
+  routeAlts = routes;
+  routeAltSel = 0;
   setRoute(r || null);
   // (the line about roadworks on the way comes with the route when it is quick: the sheet moves once, not twice)
   if (r) { await Promise.race([worksReady, new Promise((ok) => setTimeout(ok, 400))]); if (seq !== carSeq || waypoint !== wp) return; }
   // (the answer is in: an Öffi list and its legs from before go now, in the frame the new route stands)
-  $("tripOptions").hidden = true; $("tripLegs").hidden = true;
+  $("tripLegs").hidden = true;
   tripList = [];
-  if (!r) { label.textContent = tr("kein Weg"); $("tripDist").textContent = dayLimited() ? dayLimitShort() : tr("keine Route gefunden"); tripBusy(false); return; }
+  if (!r) { $("tripOptions").hidden = true; $("tripAlong").hidden = true; $("tripGpx").hidden = true; map.getSource("route-alt")?.setData(empty); label.textContent = tr("kein Weg"); $("tripDist").textContent = dayLimited() ? dayLimitShort() : tr("keine Route gefunden"); tripBusy(false); return; }
   $("navGo").hidden = !!startPick || !player.pos;
+  $("tripGpx").hidden = false;
   if (!$("navGo").hidden) gpsWarm(true);
   label.textContent = fmtDist(r.metres);
   $("tripDist").textContent = `${fmtTime(r.seconds)}, ${fmtDist(r.metres)}` + (r.walk?.length ? tr(", letztes Stück schieben") : "");
+  renderRouteAlts();
+  renderAlongBar(r);
   if (r.line.length > 2) setHeading(bearingOf(r.line[0], r.line[Math.min(2, r.line.length - 1)]));
   // a route that leaves the screen: show all of it
   const cvs = map.getCanvas(), w = cvs.clientWidth, h = cvs.clientHeight;
@@ -1828,7 +2159,12 @@ map.on("click", (e) => {
   if (liveAt.m?.hit(e.point, false, true)) return;
   const f = blipAt(e.point, lastPointer === "touch");
   tip.hidden = true;
+  if (pickingVia) { pickingVia = false; map.getCanvas().style.cursor = ""; addViaStop([e.lngLat.lng, e.lngLat.lat], f?.properties.name || tr("Punkt auf der Karte")); return; }
   if (pickingStart) { pickingStart = false; map.getCanvas().style.cursor = ""; setStart([e.lngLat.lng, e.lngLat.lat], f?.properties.name || "Punkt auf der Karte"); return; }
+  if (routeAlts.length > 1 && map.getLayer("route-alt")) {
+    const hitAlt = map.queryRenderedFeatures(e.point, { layers: ["route-alt"] })[0];
+    if (hitAlt && Number.isInteger(hitAlt.properties?.idx)) { selectRouteAlt(hitAlt.properties.idx); return; }
+  }
   // a tram, bus or U-Bahn under the finger comes first: they move, and a blip nearby would win otherwise
   // (each: the map eases it into the part the card leaves free, see cardTapCam)
   if (vehicles?.hit(e.point) || trains?.veh.hit(e.point)) { cardTapCam(); return; }
@@ -8125,6 +8461,8 @@ for (const b of modeBox.querySelectorAll("button")) b.addEventListener("click", 
   linkParam("mit", tripMode === "auto" ? null : tripMode);
   for (const x of modeBox.querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
   syncAccess();
+  renderRouteOpts();
+  renderViaStops();
   updateRoute();
 });
 const fmtCoord = (p) => `${p[0].toFixed(5)},${p[1].toFixed(5)}`;
@@ -8230,6 +8568,20 @@ function drawTrip(t, first = false) {
   }));
   legs.hidden = false;
   // one column: the chosen connection's legs open right under it in the list, not as a second panel below the list
+  const ridesForAlarm = t.legs.filter((l) => !l.walk && l.path.length > 1);
+  if (ridesForAlarm.length) {
+    const ab = Object.assign(document.createElement("button"), { type: "button", className: "leg-alarm-btn" });
+    const active = transitAlarm.tripKey === tripKey(t) && transitAlarm.on;
+    ab.setAttribute("aria-pressed", String(active));
+    ab.textContent = tr(active ? "Ausstiegs-Alarm aktiv (tippen zum Stoppen)" : "Ausstiegs-Alarm aktivieren");
+    ab.addEventListener("click", () => {
+      if (transitAlarm.on && transitAlarm.tripKey === tripKey(t)) stopTransitAlarm();
+      else startTransitAlarm(t);
+      ab.setAttribute("aria-pressed", String(transitAlarm.on && transitAlarm.tripKey === tripKey(t)));
+      ab.textContent = tr(transitAlarm.on && transitAlarm.tripKey === tripKey(t) ? "Ausstiegs-Alarm aktiv (tippen zum Stoppen)" : "Ausstiegs-Alarm aktivieren");
+    });
+    legs.append(ab);
+  }
   const opts = $("tripOptions"), at = opts.hidden ? null : opts.querySelectorAll(".opt")[chosen];
   if (at) { if (at.nextSibling !== legs) at.after(legs); } else if (legs.parentNode === opts) opts.after(legs);
   noteTripDisruptions(t, legs);
@@ -9156,6 +9508,8 @@ function openPlanner(focus) {
   $("trip").hidden = false;
   if (!origin()) $("startInput").value = "";
   if (!waypoint) $("tripDist").textContent = "";
+  renderRouteOpts();
+  renderViaStops();
   syncOeffiMode();
   syncWhen();
   (focus === "start" ? $("startInput") : $("goalInput")).focus({ preventScroll: true });
@@ -10130,8 +10484,149 @@ function parkedSpot() {
   return null;
 }
 // (and in a tab left open, at the end of its day)
-function parkedExpire() { const p = parkedSpot(); if (p) { clearTimeout(parkedExpire.t); parkedExpire.t = setTimeout(parkedExpire, Math.max(1000, p.at + 24 * 3600000 - Date.now() + 1000)); } }
+function parkedExpire() { const p = parkedSpot(); if (p) { clearTimeout(parkedExpire.t); parkedExpire.t = setTimeout(() => { parkedExpire(); syncParkedPin(); }, Math.max(1000, p.at + 24 * 3600000 - Date.now() + 1000)); } }
 parkedExpire();
+/* ---------- "Jetzt offen" filter, "Parkplatz merken" pin and "Öffi Ausstiegs-Alarm" ---------- */
+let openSeq = 0;
+async function refreshOpenOnly() {
+  if (!openOnly) return;
+  const seq = ++openSeq;
+  const b = map.getBounds();
+  const cells = new Set();
+  for (const f of FEATS) {
+    if (f.properties.d < 0) continue;
+    const [lon, lat] = f.geometry.coordinates;
+    if (lon < b.getWest() - 0.02 || lon > b.getEast() + 0.02 || lat < b.getSouth() - 0.015 || lat > b.getNorth() + 0.015) continue;
+    if (!DET.has(f.properties.d) && DREF.has(f.properties.d)) {
+      cells.add(DREF.get(f.properties.d)[0]);
+      if (cells.size >= 12) break;
+    }
+  }
+  if (cells.size) {
+    const loaded = await Promise.all([...cells].map((c) => cellDetails(c).then((d) => [c, d])));
+    if (seq !== openSeq || !openOnly) return;
+    const byCell = new Map(loaded);
+    for (const f of FEATS) {
+      if (f.properties.d < 0 || DET.has(f.properties.d)) continue;
+      const ref = DREF.get(f.properties.d);
+      if (ref && byCell.has(ref[0])) {
+        const row = byCell.get(ref[0])?.[ref[1]];
+        if (row) DET.set(f.properties.d, row);
+      }
+    }
+  }
+  let openCount = 0;
+  for (const f of FEATS) {
+    const hours = f.properties.d >= 0 ? DET.get(f.properties.d)?.[0] : null;
+    const ok = hours ? openNow(hours) === true : false;
+    f.properties.op = ok ? 1 : 0;
+    if (ok) openCount++;
+  }
+  poiFC = { type: "FeatureCollection", features: FEATS };
+  for (const src of [map.getSource("pois"), radar?.getSource("pois")]) src?.setData(poiFC);
+  applyFilters();
+  const btn = $("openNowBtn");
+  if (btn) btn.textContent = openCount ? `${tr("Offen")} (${fmt(openCount)})` : tr("Jetzt offen");
+}
+function toggleOpenOnly() {
+  openOnly = !openOnly;
+  const btn = $("openNowBtn");
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(openOnly));
+    if (!openOnly) btn.textContent = tr("Jetzt offen");
+  }
+  if (openOnly) refreshOpenOnly();
+  else applyFilters();
+}
+map.on("moveend", () => { if (openOnly) refreshOpenOnly(); });
+
+let parkedMarker = null;
+function syncParkedPin() {
+  const p = parkedSpot(), btn = $("parkPinBtn");
+  if (parkedMarker) { parkedMarker.remove(); parkedMarker = null; }
+  if (p) {
+    const el = Object.assign(document.createElement("div"), { className: "park-pin", textContent: "P", title: tr("Mein Parkplatz · Klicken für Route zum Auto") });
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const t = new Date(p.at).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
+      openFav({ kind: "star", name: tr("Mein Parkplatz ({t})", { t }), pos: p.pos });
+    });
+    parkedMarker = new maplibregl.Marker({ element: el, anchor: "center", subpixelPositioning: true }).setLngLat(p.pos).addTo(map);
+    if (btn) { btn.classList.add("is-parked"); btn.textContent = tr("Zum Auto"); }
+  } else if (btn) {
+    btn.classList.remove("is-parked"); btn.textContent = tr("Parkplatz");
+  }
+}
+function saveParkedHere(pos) {
+  const at = pos || player.pos || map.getCenter().toArray();
+  try { localStorage.setItem("tv-parked", JSON.stringify({ pos: at.map((v) => +(+v).toFixed(6)), at: Date.now() })); } catch {}
+  parkedExpire();
+  syncParkedPin();
+  const inWien = at[0] > 16.18 && at[0] < 16.58 && at[1] > 48.11 && at[1] < 48.33;
+  flash(tr(inWien ? "Parkplatz gemerkt. Hinweis Wien: Mo–Fr 09–22 Uhr Kurzparkzone." : "Parkplatz gemerkt."));
+}
+function handleParkPinClick() {
+  const p = parkedSpot();
+  if (p) {
+    map.flyTo({ center: p.pos, zoom: Math.max(map.getZoom(), 16.5), duration: reduceMotion ? 0 : 1200 });
+    setWaypoint(p.pos, tr("Mein Parkplatz"));
+    flash(tr("Route zurück zum geparkten Auto."));
+  } else {
+    saveParkedHere(player.pos || map.getCenter().toArray());
+  }
+}
+map.on("load", () => syncParkedPin());
+
+const transitAlarm = { on: false, watch: 0, tripKey: "", targets: [], alerted: new Set() };
+function stopTransitAlarm() {
+  if (transitAlarm.watch) { navigator.geolocation.clearWatch(transitAlarm.watch); transitAlarm.watch = 0; }
+  transitAlarm.on = false;
+  transitAlarm.tripKey = "";
+  transitAlarm.targets = [];
+  transitAlarm.alerted.clear();
+  if ($("transitAlarm")) $("transitAlarm").hidden = true;
+}
+function startTransitAlarm(t) {
+  stopTransitAlarm();
+  const rides = (t?.legs || []).filter((l) => !l.walk && l.path?.length > 1);
+  if (!rides.length) return;
+  transitAlarm.on = true;
+  transitAlarm.tripKey = tripKey(t);
+  transitAlarm.targets = rides.map((l, idx) => ({
+    id: `${idx}:${l.to.name}`,
+    line: l.line || "",
+    name: l.to.name || tr("Ausstieg"),
+    pos: l.path[l.path.length - 1],
+    last: idx === rides.length - 1,
+  }));
+  const next = transitAlarm.targets[0];
+  $("transitAlarmText").textContent = tr("Wartet auf Annäherung: {stop} ({line})", { stop: next.name, line: next.line });
+  $("transitAlarm").hidden = false;
+  if (!navigator.geolocation) { flash(tr("Standort nicht verfügbar für den Ausstiegs-Alarm.")); return; }
+  transitAlarm.watch = navigator.geolocation.watchPosition((p) => {
+    if (!transitAlarm.on) return;
+    const me = [p.coords.longitude, p.coords.latitude];
+    for (const tg of transitAlarm.targets) {
+      if (transitAlarm.alerted.has(tg.id)) continue;
+      const d = dist(me[0], me[1], tg.pos[0], tg.pos[1]);
+      if (d <= 450) {
+        transitAlarm.alerted.add(tg.id);
+        const msg = tg.last
+          ? tr("Gleich aussteigen: {stop} ({line}, {d})", { stop: tg.name, line: tg.line, d: fmtDist(d) })
+          : tr("Gleich umsteigen bei {stop} ({line}, {d})", { stop: tg.name, line: tg.line, d: fmtDist(d) });
+        $("transitAlarmText").textContent = msg;
+        try { navigator.vibrate?.([220, 120, 220]); } catch {}
+        try { chime?.(); } catch {}
+        try { speak(msg, true, true); } catch {}
+        flash(msg);
+      } else {
+        $("transitAlarmText").textContent = tr("Noch {d} bis {stop} ({line})", { d: fmtDist(d), stop: tg.name, line: tg.line });
+        break;
+      }
+    }
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
+}
+$("transitAlarmStop")?.addEventListener("click", stopTransitAlarm);
 function findEmpty() {
   const ref = searchRef(), last = recentList().map((x) => {
     const cat = CATS.find((c) => c.key === x.k), f = cat ? FEATS.find((q) => q.properties.name === x.name && samePlace(q.geometry.coordinates, x.pos)) : null;
@@ -10598,11 +11093,12 @@ const modeName = () => modeLabel(tripMode);
 const navZoom = () => (navView.v === "route" ? routeFit()?.z ?? 15 : (nav.profile === "car" ? Math.max(15, 17 - Math.min(2, speedo.kmh / 40)) : nav.profile === "bike" ? 16.8 : 17.6) + viewAim().dz);
 const goalName = () => waypoint?.name || $("goalInput").value.trim() || tr("Ziel");
 async function navRoute() {
-  const r = await apiFetch(`/api/route?profile=${navProfile()}&steps=1&from=${fmtCoord(player.pos)}&to=${fmtCoord(waypoint.pos)}${SCOPE}${accessQuery(navProfile())}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  const r = await apiFetch(`/api/route?profile=${navProfile()}&steps=1&from=${fmtCoord(player.pos)}&to=${fmtCoord(waypoint.pos)}${viaQuery()}${SCOPE}${accessQuery(navProfile())}${optsQuery(navProfile())}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
   if (!r?.line?.length || !nav.on) return false;
   nav.route = r; nav.steps = r.steps || []; nav.moves = null; nav.joined = false; nav.next = null; nav.done = undefined;
   nav.cum = [0];
   for (let i = 1; i < r.line.length; i++) nav.cum.push(nav.cum[i - 1] + dist(r.line[i - 1][0], r.line[i - 1][1], r.line[i][0], r.line[i][1]));
+  map.getSource("route-alt")?.setData(empty);
   setRoute({ line: r.line, walk: r.walk, profile: navProfile(), metres: r.metres, seconds: r.seconds });
   appNavRoute(r);
   // the dot finds its place on the new line from where it is drawn now (see glide)
@@ -10695,8 +11191,37 @@ addEventListener("keydown", (e) => {
 }, true);
 addEventListener("resize", () => { if (nav.on) { fitWords($("navStreet"), 16, true); navFit(true); } if (!$("navTake").hidden) fitWords($("navTakeTitle")); });
 // the top while there is no next move to show: looking for your position, or planning anew after you left the route
+function laneSvgPath(ind) {
+  const parts = String(ind || "straight").split("+");
+  const hasR = parts.some((p) => p.includes("right"));
+  const hasL = parts.some((p) => p.includes("left"));
+  const sx = hasR && !hasL ? 8 : hasL && !hasR ? 16 : 12;
+  const seg = (k) => {
+    if (k === "left") return "M15 19v-7a3 3 0 0 0-3-3H6m0 0 3.2-3.2M6 9l3.2 3.2";
+    if (k === "slight left") return "M15 19v-5L8 8m0 0h4M8 8v4";
+    if (k === "sharp left") return "M15 19v-8l-6 4m0 0 1-4m-1 4 4 1";
+    if (k === "right") return "M9 19v-7a3 3 0 0 1 3-3h6m0 0-3.2-3.2M18 9l-3.2 3.2";
+    if (k === "slight right") return "M9 19v-5l7-6m0 0h-4m4 0v4";
+    if (k === "sharp right") return "M9 19v-8l6 4m0 0-1-4m1 4-4 1";
+    if (k === "uturn") return "M15 19v-8a3.5 3.5 0 0 0-7 0v5m0 0-2.8-2.8M8 16l2.8-2.8";
+    return `M${sx} 19V5m0 0-3 3.2M${sx} 5l3 3.2`;
+  };
+  return parts.map((k) => `<path d="${seg(k)}" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
+}
+function renderNavLanes(lanes) {
+  const box = $("navLanes");
+  if (!box) return;
+  if (!Array.isArray(lanes) || !lanes.length) { box.hidden = true; box.replaceChildren(); return; }
+  box.hidden = false;
+  box.replaceChildren(...lanes.map(([ind, valid]) => {
+    const el = Object.assign(document.createElement("span"), { className: "nav-lane" + (valid ? " is-valid" : "") });
+    el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${laneSvgPath(ind)}</svg>`;
+    return el;
+  }));
+}
 function navTopState(kind) {
   $("navTop").dataset.state = kind;
+  renderNavLanes(null);
   if (kind === "search") {
     navGlyph(TURN.search);
     setText("navIn", `${Math.round((performance.now() - nav.gpsStart) / 1000)} s`);
@@ -10750,7 +11275,7 @@ function navUpdate() {
       if (!appNav?.on) speak(LANG !== "de" ? vt("You have arrived.") : "Du hast dein Ziel erreicht.", true, true);
       // (by car: where it stands is kept on this device for a day, the search offers it as "Parkplatz von ...")
       const car = nav.profile === "car";
-      if (car) try { localStorage.setItem("tv-parked", JSON.stringify({ pos: player.pos.map((v) => +(+v).toFixed(6)), at: Date.now() })); parkedExpire(); } catch {}
+      if (car) try { localStorage.setItem("tv-parked", JSON.stringify({ pos: player.pos.map((v) => +(+v).toFixed(6)), at: Date.now() })); parkedExpire(); syncParkedPin(); } catch {}
       flash(tr(car ? "Ziel erreicht. Parkplatz gemerkt, du findest ihn in der Suche." : "Ziel erreicht."));
     }
     stopNav(true);
@@ -10774,6 +11299,7 @@ function navUpdate() {
   const push = nav.profile === "bike" && nav.route.walk?.[0]?.[0];
   if (push && dist(player.pos[0], player.pos[1], push[0], push[1]) < 40) speak(LANG !== "de" ? vt("Get off and push from here.") : "Ab hier bitte absteigen und schieben.");
   delete $("navTop").dataset.state;
+  renderNavLanes(nav.profile === "car" && next && next.metres <= 650 ? st.lanes : null);
   navGlyph(TURN[st.type === "arrive" ? "arrive" : st.mod] || TURN.straight, st.type === "arrive");
   setText("navWhat", sayShown(st) + (st.name && st.type !== "arrive" ? " " + tr("in") : ""));
   setText("navStreet", st.type === "arrive" ? goalName() : (st.name || ""));
@@ -11262,6 +11788,7 @@ function stopNav(arrived = false, fromApp = false) {
   navigator.geolocation.clearWatch(nav.watch); nav.watch = 0;
   document.body.classList.remove("navigating");
   syncRadar();
+  renderNavLanes(null);
   $("navTop").hidden = true; $("navBottom").hidden = true; $("navSpeed").hidden = true;
   if (shareFor?.btn === $("navShare")) closeShare();
   navForget();
@@ -11561,8 +12088,9 @@ function openCtx(point, lngLat) {
   ctxFound = null;
   ctxLookup = withAddress ? addressAt(point, lngLat).catch(() => null) : null;
   m.classList.toggle("with-addr", withAddress);
-  // (while navigating: the spot as a stop on the way; a start makes no sense then)
-  $("ctxStop").hidden = !nav.on; $("ctxStart").hidden = nav.on;
+  // (while navigating or planning a car/bike/foot route: the spot can be added as an intermediate stop)
+  $("ctxStop").hidden = !(nav.on || (waypoint && tripMode !== "oeffi" && viaStops.length < 3));
+  $("ctxStart").hidden = nav.on;
   $("ctxAddr").hidden = !withAddress;
   showCtxAddress(undefined);
   ctxLookup?.then((a) => { if (seq !== ctxSeq) return; ctxFound = a; showCtxAddress(a); });
@@ -11620,8 +12148,13 @@ $("ctxStart").addEventListener("click", () => {
 $("ctxStop").addEventListener("click", async () => {
   closeCtx();
   const at = ctxAt, found = ctxFound || (await ctxLookup?.catch(() => null)), name = found?.name || tr("Punkt auf der Karte");
-  const goal = await navAddStop(at, name);
-  if (goal) flash(tr("Stopp: {name}. Danach weiter nach {goal}.", { name, goal }));
+  if (nav.on) {
+    const goal = await navAddStop(at, name);
+    if (goal) flash(tr("Stopp: {name}. Danach weiter nach {goal}.", { name, goal }));
+  } else {
+    addViaStop(at, name);
+    flash(tr("Zwischenstopp hinzugefügt: {name}", { name }));
+  }
 });
 $("ctxGoal").addEventListener("click", () => {
   closeCtx();

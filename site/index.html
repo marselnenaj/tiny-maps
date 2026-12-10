@@ -335,11 +335,17 @@
         <button id="startHere" class="end-btn" type="button" aria-label="Mein Standort als Start" title="Mein Standort als Start"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="10" r="2" fill="currentColor"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3" stroke="currentColor" stroke-width="2"/></svg></button>
         <button id="startMic" class="end-btn vs-mic" type="button" hidden aria-label="Spracheingabe" title="Spracheingabe"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       </div>
+      <div class="trip-vias" id="tripVias" hidden></div>
       <div class="end"><span class="end-dot is-goal" aria-hidden="true"></span>
         <input id="goalInput" type="search" placeholder="Ziel: Ort oder Adresse" autocomplete="off" enterkeyhint="search" aria-label="Ziel" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest">
         <button id="goalMic" class="end-btn vs-mic" type="button" hidden aria-label="Spracheingabe" title="Spracheingabe"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         <button id="tripShare" class="end-btn trip-share" type="button" hidden aria-label="Teilen" title="Teilen" aria-haspopup="dialog" aria-expanded="false" aria-controls="shareMenu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         <button id="tripClear" class="end-btn" type="button" aria-label="Route schließen" title="Route schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
+      </div>
+      <div class="trip-tools" id="tripTools">
+        <button id="tripAddVia" class="trip-tool" type="button">+ Zwischenstopp</button>
+        <button id="tripSwap" class="trip-tool" type="button" title="Start und Ziel tauschen">Tauschen</button>
+        <button id="tripGpx" class="trip-tool" type="button" hidden title="Route als GPX-Datei speichern">GPX</button>
       </div>
       <ul class="suggest" id="suggest" role="listbox" hidden></ul>
       <p class="sr-only" id="suggestStatus" role="status"></p>
@@ -352,6 +358,7 @@
       <span class="sheet-spin" aria-hidden="true"></span><span class="trip-dist" id="tripDist"></span>
       <button id="tripFold" class="trip-fold" type="button" aria-expanded="true" aria-label="Nur die Route ansehen" title="Nur die Route ansehen"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
     </div>
+    <div class="trip-opts" id="tripOpts" role="group" aria-label="Routenoptionen" hidden></div>
     <div class="trip-ask" id="tripAsk" hidden>
       <span>Woher?</span>
       <button type="button" id="askHere">Mein Standort</button><button type="button" id="askMap">Auf der Karte wählen</button>
@@ -364,6 +371,11 @@
     </div>
     <div class="options" id="tripOptions" data-dims hidden></div>
     <div class="trip-legs" id="tripLegs" data-dims hidden></div>
+    <div class="trip-along" id="tripAlong" hidden>
+      <div class="trip-along-head">Entlang der Route</div>
+      <div class="trip-along-chips" id="tripAlongChips"></div>
+      <div class="trip-along-res" id="tripAlongRes" hidden></div>
+    </div>
     <button class="go" id="navGo" type="button" hidden>Los</button>
   </div>
 
@@ -391,9 +403,16 @@
   <input type="file" id="gFile" hidden multiple accept=".json,.csv,.geojson,application/json,application/geo+json,text/csv,text/plain">
 
   <section class="nav-top" id="navTop" hidden aria-live="polite">
-    <div class="nav-turn"><svg id="navGlyph" viewBox="0 0 24 24" aria-hidden="true"></svg><span id="navIn"></span></div>
-    <div class="nav-text"><span class="nav-what" id="navWhat"></span><span class="nav-street" id="navStreet"></span><span class="nav-then" id="navThen"></span></div>
+    <div class="nav-top-main">
+      <div class="nav-turn"><svg id="navGlyph" viewBox="0 0 24 24" aria-hidden="true"></svg><span id="navIn"></span></div>
+      <div class="nav-text"><span class="nav-what" id="navWhat"></span><span class="nav-street" id="navStreet"></span><span class="nav-then" id="navThen"></span></div>
+    </div>
+    <div class="nav-lanes" id="navLanes" hidden aria-label="Spurassistent"></div>
   </section>
+  <div class="transit-alarm" id="transitAlarm" hidden role="status" aria-live="polite">
+    <div class="ta-body"><span class="ta-k">Öffi Ausstiegs-Alarm</span><span class="ta-t" id="transitAlarmText"></span></div>
+    <button type="button" class="ta-stop" id="transitAlarmStop">Aus</button>
+  </div>
   <section class="nav-note" id="navNote" hidden role="alert">
     <h2 id="navNoteTitle"></h2><p id="navNoteText"></p>
     <button id="navNoteRetry" type="button">Nochmal versuchen</button>

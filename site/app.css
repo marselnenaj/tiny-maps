@@ -483,7 +483,20 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .trip-charge[hidden], .nav-charge[hidden] { display: none; }
 .go:hover { background: #B566F5; }
 /* navigation: the next move large at the top, time left at the bottom */
-.nav-top { position: absolute; left: 50%; top: var(--top); transform: translateX(-50%); width: min(520px, calc(100% - 24px)); display: flex; align-items: stretch; background: var(--hud-solid); color: var(--fg); z-index: 6; }
+.nav-top { position: absolute; left: 50%; top: var(--top); transform: translateX(-50%); width: min(520px, calc(100% - 24px)); display: flex; flex-direction: column; background: var(--hud-solid); color: var(--fg); z-index: 6; }
+.nav-top-main { display: flex; align-items: stretch; width: 100%; }
+.nav-lanes { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 7px 12px; background: rgb(17 26 43 / .96); border-top: 1px solid var(--hud-line); }
+.nav-lanes[hidden] { display: none; }
+.nav-lane { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid rgb(255 255 255 / .12); background: rgb(255 255 255 / .03); color: rgb(255 255 255 / .34); }
+.nav-lane.is-valid { border-color: var(--route); background: rgb(255 61 143 / .18); color: #fff; }
+.nav-lane svg { width: 20px; height: 20px; }
+.transit-alarm { position: absolute; left: 50%; top: calc(var(--top) + 4px); transform: translateX(-50%); width: min(460px, calc(100% - 24px)); display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--hud-solid); border: 1px solid var(--hud-line); border-left: 3px solid var(--route); color: var(--fg); z-index: 7; box-shadow: 0 10px 28px rgb(5 8 13 / .5); }
+.transit-alarm[hidden] { display: none; }
+.ta-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ta-k { font: 700 11px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: #FF85B8; }
+.ta-t { font: 700 16px/1.15 var(--font-ui); letter-spacing: .02em; }
+.ta-stop { flex: none; padding: 6px 10px; border: 1px solid rgb(255 255 255 / .2); background: rgb(255 255 255 / .08); color: var(--fg); font: 700 13px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.ta-stop:hover { background: rgb(255 255 255 / .18); }
 .nav-turn { width: 92px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 10px 0; background: var(--route); }
 .nav-turn svg { width: 46px; height: 46px; }
 .nav-turn span { font: 700 26px/1 var(--font-ui); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
@@ -624,7 +637,7 @@ body.taking .trip { display: none !important; }
   .nav-end { padding: 0 10px; letter-spacing: .06em; }
 }
 .navigating .controls { display: none !important; }
-.navigating .legend, .navigating .controls > :not(#mode):not(#north), .navigating .trip, .navigating .card, .navigating .bezirk, .navigating .credit, .navigating .foot, .navigating .radar { display: none !important; }
+.navigating .legend, .navigating .controls > :not(#mode):not(#north), .navigating .trip, .navigating .card, .navigating .bezirk, .navigating .credit, .navigating .foot, .navigating .radar { display: none !important; transition: none !important; }
 .navigating .where { bottom: 110px; }
 .ctx { position: absolute; z-index: 9; display: flex; flex-direction: column; min-width: 150px; background: var(--hud-solid); box-shadow: 0 8px 22px rgb(10 18 30 / .45); transform: translate(-50%, 10px); }
 .ctx button { padding: 11px 14px; border: 0; background: none; color: var(--fg); text-align: left; font: 700 16px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
@@ -756,6 +769,57 @@ body.taking .trip { display: none !important; }
 .live-note p { flex-basis: 100%; margin: 0; font: 500 14px/1.35 var(--font-ui); color: var(--fg); }
 .trip-legs .live-note { margin: 2px 0 6px 48px; }
 .trip-works { flex-basis: 100%; font: 700 13px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: #F2B544; }
+/* Routing & Navigation 2.0: multi-stop, route preference chips, alternatives, elevation sparkline, search along route, legend quick pills */
+.trip-vias { display: grid; gap: 4px; }
+.trip-vias[hidden] { display: none; }
+.trip-via { display: flex; align-items: center; gap: 8px; padding: 0 2px 0 10px; height: 34px; background: rgb(255 162 61 / .1); border: 1px solid rgb(255 162 61 / .35); color: var(--fg); font: 600 15px/1 var(--font-ui); }
+.trip-via .end-dot { background: #FFA23D; box-shadow: 0 0 0 2px #fff; }
+.trip-via-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trip-via-rm { width: 30px; height: 30px; flex: none; border: 0; background: none; color: var(--dim); cursor: pointer; display: grid; place-items: center; }
+.trip-via-rm:hover { color: #fff; }
+.trip-tools { display: flex; align-items: center; gap: 8px; padding: 2px 2px 0; }
+.trip-tool { padding: 4px 8px; border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); background: color-mix(in srgb, var(--fg) 6%, transparent); color: var(--dim); font: 700 12px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.trip-tool:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, transparent); }
+.trip-tool[hidden] { display: none; }
+#tripAddVia { color: #FF94C2; border-color: rgb(255 61 143 / .4); }
+#tripGpx { margin-left: auto; }
+.trip-opts { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 10px 8px; }
+.trip-opts[hidden] { display: none; }
+.trip-opt { padding: 5px 8px; border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent); background: color-mix(in srgb, var(--fg) 6%, transparent); color: var(--dim); font: 700 12px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.trip-opt:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 12%, transparent); }
+.trip-opt[aria-pressed="true"] { border-color: var(--route); background: rgb(255 61 143 / .22); color: #fff; }
+.opt.is-route { flex-direction: column; align-items: stretch; gap: 5px; padding: 9px 10px; }
+.opt-rhead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.opt-rtime { font: 700 18px/1 var(--font-ui); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.opt-rdist { font: 600 14px/1 var(--font-ui); color: var(--dim); font-variant-numeric: tabular-nums; }
+.opt-rtags { display: flex; flex-wrap: wrap; gap: 6px; font: 700 11px/1 var(--font-ui); letter-spacing: .07em; text-transform: uppercase; color: var(--dim); }
+.opt-rtag.is-ok { color: #7EE8A8; }
+.opt-rtag.is-warn { color: #F2B544; }
+.opt-elev { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.opt-elev svg { flex: 1; height: 22px; overflow: visible; }
+.opt-elev-txt { flex: none; font: 600 12px/1 var(--font-ui); color: var(--dim); font-variant-numeric: tabular-nums; }
+.trip-along { padding: 0 10px 8px; display: flex; flex-direction: column; gap: 5px; }
+.trip-along[hidden] { display: none; }
+.trip-along-head { font: 700 11px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.trip-along-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.trip-along-chip { padding: 5px 8px; border: 1px solid rgb(255 255 255 / .14); background: rgb(255 255 255 / .05); color: var(--fg); font: 700 12px/1 var(--font-ui); letter-spacing: .07em; text-transform: uppercase; cursor: pointer; }
+.trip-along-chip[aria-pressed="true"] { border-color: #FFA23D; background: rgb(255 162 61 / .2); color: #fff; }
+.trip-along-res { display: grid; gap: 4px; margin-top: 2px; }
+.trip-along-res[hidden] { display: none; }
+.along-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: rgb(255 255 255 / .05); border: 1px solid rgb(255 255 255 / .09); font: 600 14px/1.15 var(--font-ui); }
+.along-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.along-det { flex: none; font: 700 12px/1 var(--font-ui); color: #7EE8A8; font-variant-numeric: tabular-nums; }
+.along-add { flex: none; padding: 4px 8px; border: 0; background: var(--route); color: #fff; font: 700 12px/1 var(--font-ui); letter-spacing: .07em; text-transform: uppercase; cursor: pointer; }
+.leg-alarm-btn { margin-top: 6px; padding: 7px 10px; width: 100%; border: 1px solid rgb(255 255 255 / .18); background: rgb(255 255 255 / .06); color: var(--fg); font: 700 13px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; text-align: center; }
+.leg-alarm-btn[aria-pressed="true"] { border-color: var(--route); background: rgb(255 61 143 / .22); color: #fff; }
+.via-pin { width: 22px; height: 22px; border-radius: 50%; background: #FFA23D; color: #090F1A; border: 2px solid #fff; font: 800 12px/18px var(--font-ui); text-align: center; box-shadow: 0 2px 8px rgb(0 0 0 / .45); cursor: pointer; }
+.park-pin { width: 26px; height: 26px; border-radius: 50%; background: #2F6FD6; color: #fff; border: 2px solid #fff; font: 800 14px/22px var(--font-ui); text-align: center; box-shadow: 0 2px 10px rgb(0 0 0 / .5); cursor: pointer; }
+.leg-quick { display: flex; gap: 5px; padding: 4px 10px 6px; }
+.leg-qbtn { flex: 1; padding: 5px 6px; border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent); background: color-mix(in srgb, var(--fg) 6%, transparent); color: var(--dim); font: 700 12px/1 var(--font-ui); letter-spacing: .07em; text-transform: uppercase; cursor: pointer; text-align: center; white-space: nowrap; }
+.leg-qbtn:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, transparent); }
+.leg-qbtn[aria-pressed="true"] { border-color: var(--route); background: rgb(255 61 143 / .22); color: #fff; }
+.leg-qbtn.is-parked { border-color: #2F6FD6; background: rgb(47 111 214 / .24); color: #D8E8FF; }
+.trip.peek .trip-tools, .trip.peek .trip-opts, .trip.peek .trip-along, .trip.peek .trip-vias { display: none; }
 .works-mark { width: 26px; height: 26px; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 1px 2px rgb(10 18 30 / .5)); }
 .works-mark svg { width: 100%; height: 100%; }
 .navigating .works-mark { width: 30px; height: 30px; }
@@ -780,15 +844,19 @@ body.globe-far .radar { opacity: 0; visibility: hidden; transition: opacity .4s,
 .bezirk.is-changing { opacity: 0; }
 
 /* one small line at the bottom: Impressum, Datenschutz, and the sources behind a tap */
-.foot { position: absolute; left: calc(var(--edge-l) + var(--radar-w) + 12px); bottom: var(--foot-b); z-index: 3; display: flex; flex-wrap: wrap; gap: 2px;
-  max-width: calc(100% - var(--edge-l) - var(--radar-w) - 12px - var(--edge-r)); }
+.foot { position: absolute; left: 50%; translate: -50% 0; bottom: var(--foot-b); z-index: 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px;
+  width: max-content; max-width: calc(100% - (var(--edge-l) + var(--radar-w) + 16px) * 2); }
+@media (max-width: 1180px) and (min-width: 641px) {
+  .foot { left: calc(var(--edge-l) + var(--radar-w) + 12px); translate: none; width: auto; justify-content: flex-start;
+    max-width: calc(100% - var(--edge-l) - var(--radar-w) - 12px - var(--edge-r)); }
+}
 .foot a, .foot button { padding: 5px 8px; border: 0; background: rgb(9 15 26 / .62); color: var(--fg); font: 600 12px/1.2 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; text-decoration: none; }
 .foot a:hover, .foot button:hover { background: var(--hud-solid); }
 .foot > a, .foot > button { white-space: nowrap; }
 /* the source code's link: the GitHub mark alone, as tall as the words beside it */
 .foot .gh { display: inline-flex; align-items: center; padding-inline: 7px; }
 .foot .gh svg { width: 14px; height: 14px; fill: currentColor; display: block; }
-.credit { display: none; position: absolute; left: calc(var(--edge-l) + var(--radar-w) + 12px); bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 8px); z-index: 3; max-width: min(520px, calc(100% - var(--radar-w) - 40px)); margin: 0; padding: 10px 12px; background: var(--hud-solid); color: var(--fg); font: 500 13px/1.45 var(--font-ui); letter-spacing: .02em; }
+.credit { display: none; position: absolute; left: 50%; translate: -50% 0; bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 8px); z-index: 3; max-width: min(520px, calc(100% - var(--radar-w) - 40px)); margin: 0; padding: 10px 12px; background: var(--hud-solid); color: var(--fg); font: 500 13px/1.45 var(--font-ui); letter-spacing: .02em; }
 .credit a { color: #FF9CC8; }
 /* While navigating the footer is gone, so the map's source stays in one compact line just above the bar, in every look:
    OpenStreetMap's credit (the OSMF's attribution guidelines: in a corner of the map, readable without a tap). In
@@ -931,10 +999,10 @@ noscript .notice { z-index: 9; }
 }
 @media (max-height: 500px) {
   .radar { display: none; }
-  .foot { left: var(--edge-l); max-width: calc(100% - var(--edge-l) - var(--edge-r)); }
-  .credit { left: var(--edge-l); max-height: calc(100% - 60px); overflow-y: auto; }
+  .foot { left: 50%; translate: -50% 0; width: max-content; justify-content: center; max-width: calc(100% - var(--edge-l) - var(--edge-r)); }
+  .credit { left: 50%; translate: -50% 0; max-height: calc(100% - 60px); overflow-y: auto; }
   .legend { width: 200px; max-height: calc(100% - 24px); }
-  .legend[data-open="true"] ~ .foot { left: calc(var(--edge-l) + 210px); max-width: calc(100% - var(--edge-l) - 210px - var(--edge-r)); }
+  .legend[data-open="true"] ~ .foot { left: calc(var(--edge-l) + 210px); translate: none; width: auto; justify-content: flex-start; max-width: calc(100% - var(--edge-l) - 210px - var(--edge-r)); }
   .controls { gap: 3px; max-height: calc(100% - var(--top) - 8px); flex-wrap: wrap-reverse; align-content: flex-start; z-index: 4; }
   .controls button { width: 34px; height: 34px; }
   .controls .gap { margin-top: 0; }

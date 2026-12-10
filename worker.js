@@ -578,7 +578,7 @@ const RELAY = { downUntil: 0 };
 const RELAY_PARAMS = {
   "/api/departures": ["diva"],
   "/api/trip": ["from", "to", "date", "time", "arr", "rollstuhl"],
-  "/api/route": ["from", "to", "profile", "steps", "rollstuhl", "scope"],
+  "/api/route": ["from", "to", "via", "profile", "steps", "rollstuhl", "scope", "opts", "alt", "elev"],
   "/api/geocode": ["q", "vb", "scope", "ac", "bulk", "lang"],
   "/api/reverse": ["lon", "lat", "scope"],
   "/api/stoerungen": [],
@@ -629,38 +629,160 @@ async function osrm(profile, path) {
   const up = await ask(`https://routing.openstreetmap.de/${PROFILES[profile]}/${path}`);
   return up && (up.ok || up.status === 400) ? up.json().catch(() => null) : null;
 }
-// Walking and wheelchair routes from Valhalla, also run by the FOSSGIS (valhalla1.openstreetmap.de, same policy as
-// above): its costs are set per request, so a walk keeps to streets and pavements rather than driveways and back
-// yards, and a wheelchair route leaves out steps and steep ramps (as far as OpenStreetMap records them).
+// Walking, wheelchair and preference-aware car/bike routes from Valhalla, also run by the FOSSGIS
+// (valhalla1.openstreetmap.de, same policy as above): its costs are set per request, so a walk keeps to streets
+// and pavements rather than driveways and back yards, a wheelchair route leaves out steps and steep ramps, and
+// car/bike routes can avoid tolls, highways, ferries, hills or frequent turns/lights and return alternatives.
 const WALK = { walkway_factor: 1, sidewalk_factor: 0.9, alley_factor: 3, driveway_factor: 6, service_factor: 1.6, use_living_streets: 0.6 };
-async function valhalla(a, b, wheelchair) {
-  const body = { locations: [{ lon: a[0], lat: a[1] }, { lon: b[0], lat: b[1] }], costing: "pedestrian", directions_type: "maneuvers",
-    costing_options: { pedestrian: wheelchair ? { ...WALK, type: "wheelchair", max_grade: 8 } : { ...WALK, type: "foot" } } };
+const ROUTE_OPTS = new Set(["flat", "noferry", "nohw", "nolights", "notoll"]);
+function valhallaCosting(profile, wheelchair, opts) {
+  const has = (k) => opts.includes(k);
+  if (profile === "car") {
+    const o = {};
+    if (has("notoll")) o.use_tolls = 0;
+    if (has("nohw")) o.use_highways = 0;
+    if (has("noferry")) o.use_ferry = 0;
+    if (has("nolights")) { o.maneuver_penalty = 25; o.use_living_streets = 0.15; }
+    return { costing: "auto", costing_options: Object.keys(o).length ? { auto: o } : undefined };
+  }
+  if (profile === "bike") {
+    const o = { bicycle_type: "City" };
+    if (has("flat")) { o.use_hills = 0.05; o.avoid_bad_surfaces = 0.8; }
+    if (has("nolights")) { o.use_roads = 0.15; o.maneuver_penalty = 18; }
+    if (has("noferry")) o.use_ferry = 0;
+    return { costing: "bicycle", costing_options: { bicycle: o } };
+  }
+  const o = wheelchair ? { ...WALK, type: "wheelchair", max_grade: 8 } : { ...WALK, type: "foot" };
+  if (has("flat")) { o.use_hills = 0.05; o.max_grade = 8; }
+  if (has("nolights")) { o.walkway_factor = 0.85; o.maneuver_penalty = 12; }
+  return { costing: "pedestrian", costing_options: { pedestrian: o } };
+}
+function valhallaTurn(m) {
+  const t = m.type;
+  if (t >= 1 && t <= 3) return { type: "depart", mod: "", exit: 0 };
+  if (t >= 4 && t <= 6) return { type: "arrive", mod: "", exit: 0 };
+  if (t === 26 || t === 27) return { type: "roundabout", mod: "", exit: m.roundabout_exit_count || 0 };
+  if (t === 18 || t === 19) return { type: "off ramp", mod: t === 18 ? "right" : "left", exit: 0 };
+  if (t === 20 || t === 21) return { type: "on ramp", mod: t === 20 ? "right" : "left", exit: 0 };
+  if (t === 25) return { type: "merge", mod: "", exit: 0 };
+  if (t === 9) return { type: "turn", mod: "slight right", exit: 0 };
+  if (t === 10) return { type: "turn", mod: "right", exit: 0 };
+  if (t === 11) return { type: "turn", mod: "sharp right", exit: 0 };
+  if (t === 12 || t === 13) return { type: "turn", mod: "uturn", exit: 0 };
+  if (t === 14) return { type: "turn", mod: "sharp left", exit: 0 };
+  if (t === 15) return { type: "turn", mod: "left", exit: 0 };
+  if (t === 16) return { type: "turn", mod: "slight left", exit: 0 };
+  if (t === 23) return { type: "continue", mod: "slight right", exit: 0 };
+  if (t === 24) return { type: "continue", mod: "slight left", exit: 0 };
+  return { type: "continue", mod: "straight", exit: 0 };
+}
+function parseValhallaTrip(trip, profile) {
+  const legs = trip?.legs || [];
+  if (!legs.length || !legs[0]?.shape) return null;
+  const line = [], steps = [];
+  let totalTime = 0, offset = 0;
+  for (let li = 0; li < legs.length; li++) {
+    const legv = legs[li];
+    if (!legv?.shape) continue;
+    const part = decode6(legv.shape);
+    if (!part.length) continue;
+    totalTime += legv.summary?.time || 0;
+    const startIdx = li > 0 && line.length ? 1 : 0;
+    const base = line.length - startIdx;
+    for (let k = startIdx; k < part.length; k++) line.push(part[k]);
+    const cum = [0];
+    for (let i = 1; i < part.length; i++) cum.push(cum[i - 1] + Math.hypot((part[i][0] - part[i - 1][0]) * 74000, (part[i][1] - part[i - 1][1]) * 111000));
+    const along = (s) => { let i = 1; while (i < cum.length - 1 && cum[i] < s) i++; const t = (s - cum[i - 1]) / Math.max(1e-9, cum[i] - cum[i - 1]); return [part[i - 1][0] + (part[i][0] - part[i - 1][0]) * t, part[i - 1][1] + (part[i][1] - part[i - 1][1]) * t]; };
+    const brg = (p, q) => Math.atan2((q[0] - p[0]) * 74000, (q[1] - p[1]) * 111000) * 180 / Math.PI;
+    for (const m of legv.maneuvers || []) {
+      const i = m.begin_shape_index;
+      if (!Number.isInteger(i) || i < 0 || i >= part.length) continue;
+      if (li > 0 && (m.type >= 1 && m.type <= 3)) continue;
+      if (li < legs.length - 1 && (m.type >= 4 && m.type <= 6)) continue;
+      const loc = part[i].map((n) => +n.toFixed(5)), name = (m.street_names || [])[0] || "";
+      if (profile === "foot") {
+        if (m.type === 1 || m.type === 2 || m.type === 3) { steps.push({ type: "depart", mod: "", exit: 0, name, metres: 0, loc }); continue; }
+        if (m.type >= 4 && m.type <= 6) { steps.push({ type: "arrive", mod: "", exit: 0, name: "", metres: 0, loc }); continue; }
+        const s = cum[i], turn = ((brg(along(s), along(s + 15)) - brg(along(s - 15), along(s)) + 540) % 360) - 180;
+        const a = Math.abs(turn);
+        if (a < 35) continue;
+        const side = turn < 0 ? "left" : "right";
+        steps.push({ type: "turn", mod: a > 150 ? "uturn" : a > 120 ? "sharp " + side : a < 60 ? "slight " + side : side, exit: 0, name, metres: 0, loc });
+      } else {
+        const mv = valhallaTurn(m);
+        steps.push({ ...mv, name, metres: Math.round((m.length || 0) * 1000), loc });
+      }
+    }
+    offset = base + part.length;
+  }
+  if (line.length < 2) return null;
+  let distM = 0;
+  for (let i = 1; i < line.length; i++) distM += Math.hypot((line[i][0] - line[i - 1][0]) * 74000, (line[i][1] - line[i - 1][1]) * 111000);
+  const sum = trip.summary || {};
+  const metres = sum.length ? Math.round(sum.length * 1000) : Math.round(distM);
+  const seconds = Math.round(sum.time || totalTime || distM / (profile === "car" ? 10 : profile === "bike" ? 4.2 : 1.3));
+  const tags = {};
+  if (sum.has_toll) tags.toll = 1;
+  if (sum.has_highway) tags.highway = 1;
+  if (sum.has_ferry) tags.ferry = 1;
+  return { metres, seconds, line: line.map((p) => p.map((n) => +n.toFixed(5))), steps, walk: [], tags };
+}
+async function valhalla(points, profile, wheelchair, opts, wantAlt) {
+  const { costing, costing_options } = valhallaCosting(profile, wheelchair, opts);
+  const body = { locations: points.map((p, i) => ({ lon: p[0], lat: p[1], ...(i > 0 && i < points.length - 1 ? { type: "break" } : {}) })),
+    costing, directions_type: "maneuvers", ...(costing_options ? { costing_options } : {}),
+    ...(wantAlt && points.length === 2 ? { alternates: 2 } : {}) };
   const up = await ask("https://valhalla1.openstreetmap.de/route?json=" + encodeURIComponent(JSON.stringify(body)), { headers: VALHALLA_ID });
   if (!up?.ok) return null;
-  const legv = (await up.json().catch(() => null))?.trip?.legs?.[0];
-  if (!legv?.shape) return null;
-  const line = decode6(legv.shape);
-  // the same turn list as the car routes give: a move wherever the way really bends (judged 15 m before and after,
-  // so a pavement's little jog across a side street is not read out as two turns)
-  const cum = [0];
-  for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + Math.hypot((line[i][0] - line[i - 1][0]) * 74000, (line[i][1] - line[i - 1][1]) * 111000));
-  const along = (s) => { let i = 1; while (i < cum.length - 1 && cum[i] < s) i++; const t = (s - cum[i - 1]) / Math.max(1e-9, cum[i] - cum[i - 1]); return [line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t]; };
-  const brg = (p, q) => Math.atan2((q[0] - p[0]) * 74000, (q[1] - p[1]) * 111000) * 180 / Math.PI;
-  const steps = [];
-  for (const m of legv.maneuvers || []) {
-    const i = m.begin_shape_index;
-    if (!Number.isInteger(i) || i < 0 || i >= line.length) continue;
-    const loc = line[i].map((n) => +n.toFixed(5)), name = (m.street_names || [])[0] || "";
-    if (m.type === 1 || m.type === 2 || m.type === 3) { steps.push({ type: "depart", mod: "", exit: 0, name, metres: 0, loc }); continue; }
-    if (m.type >= 4 && m.type <= 6) { steps.push({ type: "arrive", mod: "", exit: 0, name: "", metres: 0, loc }); continue; }
-    const s = cum[i], turn = ((brg(along(s), along(s + 15)) - brg(along(s - 15), along(s)) + 540) % 360) - 180;
-    const a = Math.abs(turn);
-    if (a < 35) continue;
-    const side = turn < 0 ? "left" : "right";
-    steps.push({ type: "turn", mod: a > 150 ? "uturn" : a > 120 ? "sharp " + side : a < 60 ? "slight " + side : side, exit: 0, name, metres: 0, loc });
+  const data = await up.json().catch(() => null);
+  const main = parseValhallaTrip(data?.trip, profile);
+  if (!main) return null;
+  const list = [main];
+  if (wantAlt && Array.isArray(data?.alternates)) {
+    for (const a of data.alternates) {
+      const alt = parseValhallaTrip(a?.trip, profile);
+      if (alt && !list.some((x) => Math.abs(x.metres - alt.metres) < 40 && Math.abs(x.seconds - alt.seconds) < 15)) list.push(alt);
+      if (list.length >= 3) break;
+    }
   }
-  return { metres: Math.round(cum[cum.length - 1]), seconds: Math.round(legv.summary?.time || cum[cum.length - 1] / 1.3), line: line.map((p) => p.map((n) => +n.toFixed(5))), steps };
+  return list;
+}
+// Elevation profiles for 1..3 routes in a single Valhalla /height request (<= 24 sampled points per route)
+async function routeElevations(routes) {
+  if (!routes?.length) return;
+  const shape = [], slices = [];
+  for (const r of routes) {
+    const L = r.line;
+    if (!L || L.length < 2) { slices.push(null); continue; }
+    const n = Math.min(24, Math.max(4, L.length));
+    const start = shape.length;
+    for (let k = 0; k < n; k++) {
+      const p = L[Math.round((k * (L.length - 1)) / (n - 1))];
+      shape.push({ lat: p[1], lon: p[0] });
+    }
+    slices.push([start, shape.length]);
+  }
+  if (!shape.length) return;
+  const up = await ask("https://valhalla1.openstreetmap.de/height", {
+    method: "POST", body: JSON.stringify({ shape }),
+    headers: { "Content-Type": "application/json", ...VALHALLA_ID },
+  }).catch(() => null);
+  if (!up?.ok) return;
+  const hs = (await up.json().catch(() => null))?.height;
+  if (!Array.isArray(hs)) return;
+  routes.forEach((r, idx) => {
+    const sl = slices[idx];
+    if (!sl) return;
+    const pts = hs.slice(sl[0], sl[1]).map((v) => (Number.isFinite(v) ? Math.round(v) : null)).filter((v) => v !== null);
+    if (pts.length < 2) return;
+    let upM = 0, downM = 0, ref = pts[0];
+    for (let i = 1; i < pts.length; i++) {
+      const d = pts[i] - ref;
+      if (d >= 3) { upM += d; ref = pts[i]; }
+      else if (d <= -3) { downM -= d; ref = pts[i]; }
+    }
+    r.elev = { up: Math.round(upM), down: Math.round(downM), min: Math.min(...pts), max: Math.max(...pts), pts };
+  });
 }
 // Valhalla's shapes: Google's polyline encoding at six decimals
 function decode6(str) {
@@ -708,8 +830,25 @@ async function speedLimits(line, metres) {
   return out.filter((p, i) => !(p[1] === 0 && i > 0 && (out[i + 1]?.[0] ?? end) - p[0] < 300))
     .filter((p, i, a) => i === 0 || p[1] !== a[i - 1][1]);
 }
-const leg = (profile, a, b, steps = false) => osrm(profile, `route/v1/driving/${a[0]},${a[1]};${b[0]},${b[1]}?overview=full&geometries=geojson${steps ? "&steps=true" : ""}`);
+const legPts = (profile, points, steps = false, alt = false) =>
+  osrm(profile, `route/v1/driving/${points.map((p) => `${p[0]},${p[1]}`).join(";")}?overview=full&geometries=geojson${steps ? "&steps=true" : ""}${alt && points.length === 2 ? "&alternatives=true" : ""}`);
+const leg = (profile, a, b, steps = false) => legPts(profile, [a, b], steps, false);
 const pts = (r) => r.geometry.coordinates.map(([x, y]) => [+x.toFixed(5), +y.toFixed(5)]);
+function osrmSteps(r) {
+  const out = [];
+  for (const lg of r.legs || []) {
+    for (const s of lg.steps || []) {
+      const item = { type: s.maneuver.type, mod: s.maneuver.modifier || "", exit: s.maneuver.exit || 0,
+        name: s.name || s.ref || "", metres: Math.round(s.distance), loc: s.maneuver.location.map((n) => +n.toFixed(5)) };
+      const rawLanes = s.intersections?.[0]?.lanes;
+      if (Array.isArray(rawLanes) && rawLanes.length && rawLanes.length <= 10) {
+        item.lanes = rawLanes.map((ln) => [(ln.indications || ["none"]).join("+"), ln.valid ? 1 : 0]);
+      }
+      out.push(item);
+    }
+  }
+  return out;
+}
 async function carRoute(url, ctx) {
   try { return await carRouteInner(url, ctx); } catch (e) { if (e instanceof Busy) return slowDown(); throw e; }
 }
@@ -722,11 +861,28 @@ async function carRouteInner(url, ctx) {
   const near = ([x, y]) => x > 7.5 && x < 19.2 && y > 45.4 && y < 50.2;
   const world = worldScope(url); // the whole planet only for the world map
   const validPt = ([x, y]) => Math.abs(x) <= 180 && Math.abs(y) <= 85;
-  if (![...a, ...b].every(Number.isFinite) || a.length !== 2 || b.length !== 2 || !validPt(a) || !validPt(b) || (!world && (!near(a) || !near(b)))) return new Response("bad coordinates", { status: 400 });
+  const okPt = (p) => p.length === 2 && p.every(Number.isFinite) && validPt(p) && (world || near(p));
+  if (!okPt(a) || !okPt(b)) return new Response("bad coordinates", { status: 400 });
+  const viaRaw = (url.searchParams.get("via") || "").trim();
+  const vias = [];
+  if (viaRaw) {
+    for (const part of viaRaw.split(";").filter(Boolean).slice(0, 3)) {
+      const p = parse(part);
+      if (!okPt(p)) return new Response("bad coordinates", { status: 400 });
+      vias.push(p);
+    }
+  }
+  const points = [a, ...vias, b];
   const r4 = (n) => n.toFixed(4);
   const withSteps = url.searchParams.get("steps") === "1"; // turn by turn, for navigation
   const wheelchair = profile === "foot" && url.searchParams.get("rollstuhl") === "1";
-  const key = new Request(`https://cache.local/route3/${wheelchair ? "rollstuhl" : profile}${withSteps ? "s" : ""}/${r4(a[0])},${r4(a[1])}/${r4(b[0])},${r4(b[1])}`);
+  const opts = [...new Set((url.searchParams.get("opts") || "").split(",").map((x) => x.trim()).filter((x) => ROUTE_OPTS.has(x)))].sort();
+  const wantAlt = url.searchParams.get("alt") === "1" && !withSteps && !vias.length;
+  const wantElev = url.searchParams.get("elev") === "1";
+  const isLegacy = !vias.length && !opts.length && !wantAlt && !wantElev;
+  const key = isLegacy
+    ? new Request(`https://cache.local/route3/${wheelchair ? "rollstuhl" : profile}${withSteps ? "s" : ""}/${r4(a[0])},${r4(a[1])}/${r4(b[0])},${r4(b[1])}`)
+    : new Request(`https://cache.local/route4/${wheelchair ? "rollstuhl" : profile}${withSteps ? "s" : ""}${wantAlt ? "a" : ""}${wantElev ? "e" : ""}/${opts.join(",")}/${points.map((p) => `${r4(p[0])},${r4(p[1])}`).join(";")}`);
   const hit = await caches.default.match(key);
   if (hit) return hit;
   const send = (out) => {
@@ -734,19 +890,27 @@ async function carRouteInner(url, ctx) {
     ctx.waitUntil(caches.default.put(key, res.clone()));
     return res;
   };
-  // on foot and by wheelchair: Valhalla first; a plain walk falls back to OSRM, a wheelchair route never does
-  // (Valhalla busy: a walk takes OSRM, another service; a wheelchair route says busy rather than "no route")
-  if (profile === "foot") {
+  const useValhalla = profile === "foot" || opts.length > 0 || (wantAlt && (profile === "car" || profile === "bike"));
+  if (useValhalla) {
     let busy = false;
-    const v = await valhalla(a, b, wheelchair).catch((e) => { busy = e instanceof Busy; return null; });
-    if (v) { if (!withSteps) delete v.steps; v.walk = []; return send(v); }
+    const list = await valhalla(points, profile, wheelchair, opts, wantAlt).catch((e) => { busy = e instanceof Busy; return null; });
+    if (list?.length) {
+      if (wantElev) await routeElevations(list);
+      const primary = list[0];
+      if (!withSteps) delete primary.steps;
+      if (withSteps && profile === "car") primary.limits = await speedLimits(primary.line, primary.metres).catch(() => null);
+      if (wantAlt) {
+        primary.routes = list.map((x) => ({ metres: x.metres, seconds: x.seconds, line: x.line, walk: x.walk || [], ...(x.tags && Object.keys(x.tags).length ? { tags: x.tags } : {}), ...(x.elev ? { elev: x.elev } : {}) }));
+      }
+      return send(primary);
+    }
     if (wheelchair) return busy ? slowDown() : new Response(JSON.stringify({ line: [] }), { headers: { "Content-Type": "application/json" } });
   }
-  let d = await leg(profile, a, b, withSteps);
+  let d = await legPts(profile, points, withSteps, wantAlt);
   let walkTail = null, walkHead = null, walkTailMetres = 0, walkHeadMetres = 0;
   // a bike may not reach a point inside a park or pedestrian zone: take the walking route and look along it,
   // from the far end back, for the first point a bike can reach; ride to there and walk the rest on that route
-  if (profile === "bike" && d?.code === "NoRoute") {
+  if (profile === "bike" && !vias.length && d?.code === "NoRoute") {
     const f = (await leg("foot", a, b))?.routes?.[0];
     if (f) {
       const line = pts(f), cum = [0];
@@ -772,13 +936,20 @@ async function carRouteInner(url, ctx) {
   const r = d?.routes?.[0];
   if (d?.code !== "Ok" || !r) return new Response(JSON.stringify({ line: [] }), { headers: { "Content-Type": "application/json" } });
   const out = { metres: Math.round(r.distance), seconds: Math.round(r.duration), line: pts(r), walk: [] };
-  if (withSteps) out.steps = (r.legs?.[0]?.steps || []).map((s) => ({ type: s.maneuver.type, mod: s.maneuver.modifier || "", exit: s.maneuver.exit || 0,
-    name: s.name || s.ref || "", metres: Math.round(s.distance), loc: s.maneuver.location.map((n) => +n.toFixed(5)) }));
+  if (withSteps) out.steps = osrmSteps(r);
   if (withSteps && profile === "car") out.limits = await speedLimits(out.line, out.metres).catch(() => null);
   // the walked bits come from the foot route itself, at walking pace (about 1.3 m/s)
   for (const [part, metres] of [[walkHead, walkHeadMetres], [walkTail, walkTailMetres]]) {
     if (!part || part.length < 2) continue;
     out.walk.push(part); out.metres += Math.round(metres); out.seconds += Math.round(metres / 1.3);
+  }
+  const alts = wantAlt ? (d.routes || []).slice(0, 3).map((x, idx) => idx === 0
+    ? { metres: out.metres, seconds: out.seconds, line: out.line, walk: out.walk }
+    : { metres: Math.round(x.distance), seconds: Math.round(x.duration), line: pts(x), walk: [] }) : null;
+  if (wantElev) await routeElevations(alts || [out]);
+  if (alts) {
+    out.routes = alts;
+    if (alts[0]?.elev) out.elev = alts[0].elev;
   }
   return send(out);
 }
