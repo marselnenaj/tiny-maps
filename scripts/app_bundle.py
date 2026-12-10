@@ -41,6 +41,7 @@ UPSTREAM = {
     "warnungen.zamg.at": "official weather warnings (GeoSphere Austria Warn API), only while api.nenaj.at cannot be reached",
     "gis.lfrz.gv.at": "river gauges (eHYD, Pegel Aktuell), only while api.nenaj.at cannot be reached",
     "openholidaysapi.org": "public holidays for the timetables (OpenHolidays API), only while api.nenaj.at cannot be reached",
+    "content.asfinag.at": "live motorway jams, closures and roadworks in Austria (ASFINAG DATEX II, CC BY 4.0), only while api.nenaj.at cannot be reached",
 }
 # tiny maps' own relays, which the page itself asks online (aircraft, live trains, charging status). They answer only
 # the website's pages (CORS, and a refusal for any other Origin), and a page on the app's own address is none: so in

@@ -769,6 +769,8 @@ body.taking .trip { display: none !important; }
 .live-note p { flex-basis: 100%; margin: 0; font: 500 14px/1.35 var(--font-ui); color: var(--fg); }
 .trip-legs .live-note { margin: 2px 0 6px 48px; }
 .trip-works { flex-basis: 100%; font: 700 13px/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: #F2B544; }
+.trip-works.is-alert { color: #FF7688; }
+.works-mark.is-alert svg path:first-child { fill: #E02F44; }
 /* Routing & Navigation 2.0: multi-stop, route preference chips, alternatives, elevation sparkline, search along route, legend quick pills */
 .trip-vias { display: grid; gap: 4px; }
 .trip-vias[hidden] { display: none; }

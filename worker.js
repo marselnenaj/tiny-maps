@@ -26,7 +26,7 @@ function legacyTarget(slug, url) {
 // limiting rule). The open services behind them (Photon, Nominatim, FOSSGIS, Wiener Linien) ask for fair use. The
 // address search allows more, as it answers while someone types (cached answers count too; in Austria with a pause of
 // 150 ms after a key, answered by our own search, relay/geocoder).
-const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 90, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30, "/api/where": 10, "/api/warnungen": 20, "/api/pegel": 20, "/api/feiertage": 10, "/api/geocode#bulk": 40, "/og": 30 };
+const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 90, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/verkehr": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30, "/api/where": 10, "/api/warnungen": 20, "/api/pegel": 20, "/api/feiertage": 10, "/api/geocode#bulk": 40, "/og": 30 };
 // (a minute's count dropped once it is over: looked through at most every ten seconds, with the next request, and on
 // the API relay also every ten seconds by its own timer, through the hook on globalThis below; there the address here
 // is already its pseudonym, relay/api.mjs)
@@ -304,6 +304,7 @@ export default {
     if (url.pathname === "/api/stoerungen") return disruptions(ctx);
     if (url.pathname === "/api/raeder") return bikes(ctx);
     if (url.pathname === "/api/baustellen") return roadworks(ctx);
+    if (url.pathname === "/api/verkehr") return asfinagTraffic(ctx);
     if (url.pathname === "/api/fahrzeug") return vehicleAt(url, ctx);
     if (url.pathname === "/api/warnungen") return warnings(ctx);
     if (url.pathname === "/api/pegel") return gauges(ctx);
@@ -584,6 +585,7 @@ const RELAY_PARAMS = {
   "/api/stoerungen": [],
   "/api/raeder": [],
   "/api/baustellen": [],
+  "/api/verkehr": [],
   "/api/fahrzeug": ["rbl"],
   "/api/live": ["rbl"],
   "/api/live2": ["rbl"],
@@ -1236,6 +1238,96 @@ function roadworks(ctx) {
       out.push({ at: coords.map(r5), what: p.BEHINDERUNGSART || "", where: p.BEZEICHNUNG || "", text: (p.PRESSETEXT || "").replace(/^([A-ZÄÖÜ][a-zäöüß]{1,5})(?=[A-ZÄÖÜ][a-zäöüß])/, "$1 "), until: (p.OBJEKT_ENDE || "").slice(0, 10) });
     }
     return out;
+  }, ctx);
+}
+
+// Live motorway traffic messages, jams, closures and roadworks across Austria (ASFINAG DATEX II v2, CC BY 4.0,
+// "Datenquelle: ASFINAG"): centrally cached for 3 minutes for all visitors combined (at most 20 upstream fetches/h).
+const ASFINAG_FEEDS = [
+  "https://content.asfinag.at/services/resource/f101f7042969413d8efcb39e52818859/compress", // SRTI unplanned & safety events
+  "https://content.asfinag.at/services/resource/009db9ad694a4b0bb7163339ef7e55da/compress", // planned motorway roadworks & lane closures
+];
+const XML_UNESC = (s) => s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).trim();
+const KIND_PRIO = { unfall: 5, stau: 4, sperre: 3, baustelle: 2, wetter: 1, info: 0 };
+function datexKind(typeName, text) {
+  const t = (typeName || "").toLowerCase(), lo = (text || "").toLowerCase();
+  if (t.includes("accident") || /\bunfall\b/.test(lo)) return "unfall";
+  if (t.includes("abnormaltraffic") || /\bstau\b|stockend|zähflüssig|zeitverlust/.test(lo)) return "stau";
+  if (t.includes("lane") || t.includes("carriageway") || /sperre|gesperrt|blockiert/.test(lo)) return "sperre";
+  if (t.includes("environment") || t.includes("weather")) return "wetter";
+  if (t.includes("works") || t.includes("obstruction") || /baustelle|sanierung|instandhaltung/.test(lo)) return "baustelle";
+  return "info";
+}
+function parseDatexSituations(xml, nowMs) {
+  const out = [];
+  const sitRe = /<ns0:situation\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/ns0:situation>/g;
+  const recRe = /<ns0:situationRecord\b([^>]*)>([\s\S]*?)<\/ns0:situationRecord>/g;
+  const tag = (s, name) => { const m = s.match(new RegExp(`<ns0:${name}[^>]*>([^<]+)</ns0:${name}>`)); return m ? XML_UNESC(m[1]) : ""; };
+  const langVal = (block, lang) => { const m = block.match(new RegExp(`<ns0:value\\s+lang="${lang}"[^>]*>([\\s\\S]*?)</ns0:value>`)); return m ? XML_UNESC(m[1]) : ""; };
+  let sm;
+  while ((sm = sitRe.exec(xml))) {
+    const sid = sm[1], body = sm[2];
+    let best = null;
+    recRe.lastIndex = 0;
+    let rm;
+    while ((rm = recRe.exec(body))) {
+      const attrs = rm[1], rec = rm[2];
+      const t0s = tag(rec, "overallStartTime"), t1s = tag(rec, "overallEndTime"), vs = tag(rec, "validityStatus");
+      if (vs !== "active") {
+        const t0 = t0s ? Date.parse(t0s) : NaN, t1 = t1s ? Date.parse(t1s) : NaN;
+        if (Number.isFinite(t0) && t0 > nowMs) continue;
+        if (Number.isFinite(t1) && t1 < nowMs) continue;
+      }
+      const locBlock = rec.match(/<ns0:locationForDisplay>([\s\S]*?)<\/ns0:locationForDisplay>/)?.[1] || "";
+      const lat = Number(tag(locBlock, "latitude")), lon = Number(tag(locBlock, "longitude"));
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < 46 || lat > 49.5 || lon < 9 || lon > 17.5) continue;
+      const typeM = attrs.match(/type="[^":]*:?([^"]+)"/);
+      const typeName = typeM ? typeM[1] : "";
+      const commentBlock = rec.match(/<ns0:generalPublicComment>([\s\S]*?)<\/ns0:generalPublicComment>/)?.[1] || "";
+      const de = langVal(commentBlock, "de-at") || langVal(commentBlock, "de") || "";
+      const en = langVal(commentBlock, "en") || "";
+      if (!de && !en) continue;
+      const roadRaw = tag(rec, "roadNumber").split(".")[0];
+      const road = roadRaw.replace(/^([AS])0+(\d)/, "$1$2");
+      const roadNameBlock = rec.match(/<ns0:roadName>([\s\S]*?)<\/ns0:roadName>/)?.[1] || "";
+      const locNameBlock = rec.match(/<ns0:locationName>([\s\S]*?)<\/ns0:locationName>/)?.[1] || "";
+      const where = [road, langVal(roadNameBlock, "de-at"), langVal(locNameBlock, "de-at")].filter(Boolean).join(" · ");
+      const kind = datexKind(typeName, de);
+      const delaySec = Number(tag(rec, "delayTimeValue")) || 0;
+      const minMatch = de.match(/(\d+)\s*(?:Min\.|Minuten|min)\b/i);
+      const delay = delaySec >= 60 ? Math.round(delaySec / 60) : minMatch ? Number(minMatch[1]) : 0;
+      const item = { id: sid, kind, road, at: [+lon.toFixed(5), +lat.toFixed(5)], where, text: de || en, ...(en && en !== de ? { en } : {}), ...(delay ? { delay } : {}), ...(t1s ? { until: t1s.slice(0, 10) } : {}) };
+      if (!best || KIND_PRIO[item.kind] > KIND_PRIO[best.kind]) best = item;
+    }
+    if (best) out.push(best);
+  }
+  return out;
+}
+async function fetchAsfinagGz(u) {
+  const res = await ask(u, { signal: AbortSignal.timeout(10000) });
+  if (!res?.ok || !res.body) return "";
+  try {
+    const ct = (res.headers.get("content-type") || "").toLowerCase();
+    if (ct.includes("gzip") || u.endsWith("/compress")) {
+      return await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).text();
+    }
+    return await res.text();
+  } catch { return ""; }
+}
+function asfinagTraffic(ctx) {
+  return cachedJson("verkehr", 180, async () => {
+    const nowMs = Date.now();
+    const xmls = await Promise.all(ASFINAG_FEEDS.map((u) => fetchAsfinagGz(u).catch(() => "")));
+    const byId = new Map();
+    for (const xml of xmls) {
+      if (!xml) continue;
+      for (const it of parseDatexSituations(xml, nowMs)) {
+        const prev = byId.get(it.id);
+        if (!prev || KIND_PRIO[it.kind] > KIND_PRIO[prev.kind]) byId.set(it.id, it);
+      }
+    }
+    const items = [...byId.values()].sort((a, b) => KIND_PRIO[b.kind] - KIND_PRIO[a.kind]);
+    return { t: Math.round(nowMs / 1000), items };
   }, ctx);
 }
 

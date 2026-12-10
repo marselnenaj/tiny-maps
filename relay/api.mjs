@@ -75,10 +75,11 @@ export const SERVICES = {
   "warnungen.zamg.at": { gap: 1000, conc: 1, wait: 8000 },
   "gis.lfrz.gv.at": { gap: 1000, conc: 1, wait: 8000 },
   "openholidaysapi.org": { gap: 1000, conc: 1, wait: 8000 },
+  "content.asfinag.at": { gap: 5000, conc: 1, wait: 10000 },
 };
 // a request the cap turns away: worker.js tells it from a service that does not answer by .busy
 const busyError = (host) => Object.assign(new TypeError(`${host} busy`), { busy: true });
-const INTERFACES = new Set(["departures", "trip", "route", "geocode", "reverse", "stoerungen", "raeder", "baustellen", "fahrzeug", "live", "live2", "warnungen", "pegel", "feiertage"]);
+const INTERFACES = new Set(["departures", "trip", "route", "geocode", "reverse", "stoerungen", "raeder", "baustellen", "verkehr", "fahrzeug", "live", "live2", "warnungen", "pegel", "feiertage"]);
 const DEFAULT_ORIGINS = "https://maps.nenaj.at,https://world.nenaj.at,tinymaps://app,https://appassets.androidplatform.net";
 
 // a URL in a log line: host and path only, never the query (search text, coordinates)

@@ -4099,33 +4099,101 @@ async function showBikes(place) {
   st.className = "card-status bike-stats";
   st.replaceChildren(tile(best[3], "Freie Räder: {n}"), ...(best[5] != null ? [tile(best[5], "davon E-Bikes: {n}")] : []), ...(best[4] != null ? [tile(best[4], "Freie Plätze: {n}")] : []));
 }
-// a car route through Wien: the roadworks along it, as cones on the map and a count in the planner
-let worksMarks = [], worksSeq = 0;
+// a car route through Austria: Vienna roadworks (Stadt Wien OGD) + Austria-wide motorway jams, closures and roadworks
+// (ASFINAG DATEX II, CC BY 4.0) as markers on the map and a summary line in the planner
+let worksMarks = [], worksSeq = 0, asfinagMarks = [];
+const inAustriaPt = (p) => p && p[0] > 9.4 && p[0] < 17.3 && p[1] > 46.3 && p[1] < 49.1;
+const ASFINAG_LABEL = { unfall: "Unfall", stau: "Stau", sperre: "Sperre", baustelle: "Baustelle", wetter: "Verkehr", info: "Verkehr" };
+function worksMarkerEl(title, alert, onClick) {
+  const el = document.createElement("button");
+  el.type = "button"; el.className = "works-mark" + (alert ? " is-alert" : ""); el.title = title;
+  el.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17.5 17h-15z" fill="#F2A31B" stroke="#0A121E" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 7.5v4.5" stroke="#0A121E" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="14.6" r="1.1" fill="#0A121E"/></svg>';
+  el.addEventListener("click", (e) => { e.stopPropagation(); onClick(); });
+  return el;
+}
+function syncAsfinagCredit() {
+  const el = $("asfinagCredit");
+  if (el) el.hidden = !(asfinagMarks.length || worksMarks.some((m) => m._asfinag));
+}
+async function refreshAsfinagMap() {
+  if (WORLD || nav.on || document.hidden) return;
+  const c = map.getCenter();
+  if (!inAustriaPt([c.lng, c.lat])) return;
+  const data = await liveJson("verkehr", 180000).catch(() => null);
+  const items = Array.isArray(data?.items) ? data.items : [];
+  for (const m of asfinagMarks) m.remove();
+  asfinagMarks = [];
+  // on the general map show active motorway jams, accidents and closures (unfall/stau/sperre)
+  const severe = items.filter((it) => it.kind === "unfall" || it.kind === "stau" || it.kind === "sperre").slice(0, 45);
+  for (const it of severe) {
+    const msg = LANG !== "de" && it.en ? it.en : it.text;
+    const label = tr(ASFINAG_LABEL[it.kind] || "Verkehr");
+    const el = worksMarkerEl(`${label}: ${it.where || it.road}`, true, () => flash(`${label} (${it.road || "ASFINAG"}): ${msg}`));
+    asfinagMarks.push(new maplibregl.Marker({ element: el, subpixelPositioning: true }).setLngLat(it.at).addTo(map));
+  }
+  syncAsfinagCredit();
+}
+map.on("load", () => setTimeout(refreshAsfinagMap, 2500));
+setInterval(() => { if (!document.hidden && !nav.on) refreshAsfinagMap(); }, 180000);
+
 async function showRoadworks(line) {
   const seq = ++worksSeq;
   for (const m of worksMarks) m.remove();
   worksMarks = [];
   $("tripWorks")?.remove();
-  if (!line || !line.some(inWien)) return;
-  const list = await liveJson("baustellen", 1800000);
-  if (!list || seq !== worksSeq) return;
-  // the route every 25 m, then every roadwork with a point within 25 m of it
-  const pts = [];
+  syncAsfinagCredit();
+  if (!line || !line.some(inAustriaPt)) return;
+  const hasWien = line.some(inWien);
+  const [wienList, asfinagData] = await Promise.all([
+    hasWien ? liveJson("baustellen", 1800000).catch(() => null) : Promise.resolve(null),
+    liveJson("verkehr", 180000).catch(() => null),
+  ]);
+  if (seq !== worksSeq) return;
+  // sample the route every 30 m for Vienna roadworks (25 m radius) and every 120 m for ASFINAG motorways (250 m radius)
+  const pts = [], ptsWide = [];
   for (let i = 1; i < line.length; i++) {
-    const [a, b] = [line[i - 1], line[i]], n = Math.max(1, Math.ceil(dist(a[0], a[1], b[0], b[1]) / 25));
-    for (let k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
+    const [a, b] = [line[i - 1], line[i]], segM = dist(a[0], a[1], b[0], b[1]);
+    if (hasWien) {
+      const n = Math.max(1, Math.ceil(segM / 30));
+      for (let k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
+    }
+    const nw = Math.max(1, Math.ceil(segM / 120));
+    for (let k = 0; k < nw; k++) ptsWide.push([a[0] + (b[0] - a[0]) * k / nw, a[1] + (b[1] - a[1]) * k / nw]);
   }
-  const near = (c) => pts.some((p) => Math.abs(p[1] - c[1]) < 0.0004 && dist(p[0], p[1], c[0], c[1]) < 25);
-  const hits = list.filter((w) => w.at.some(near));
-  for (const w of hits) {
-    const el = document.createElement("button");
-    el.type = "button"; el.className = "works-mark"; el.title = w.where;
-    el.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17.5 17h-15z" fill="#F2A31B" stroke="#0A121E" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 7.5v4.5" stroke="#0A121E" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="14.6" r="1.1" fill="#0A121E"/></svg>';
-    el.addEventListener("click", (e) => { e.stopPropagation(); flash([w.what, w.where, w.text].filter(Boolean).join(": ")); });
+  const nearWien = (c) => pts.some((p) => Math.abs(p[1] - c[1]) < 0.0004 && dist(p[0], p[1], c[0], c[1]) < 25);
+  const nearHwy = (c) => ptsWide.some((p) => Math.abs(p[1] - c[1]) < 0.003 && dist(p[0], p[1], c[0], c[1]) < 250);
+  const wienHits = Array.isArray(wienList) ? wienList.filter((w) => w.at.some(nearWien)) : [];
+  const asfinagHits = (Array.isArray(asfinagData?.items) ? asfinagData.items : []).filter((it) => it.at && nearHwy(it.at));
+
+  for (const w of wienHits) {
+    const el = worksMarkerEl(w.where, false, () => flash([w.what, w.where, w.text].filter(Boolean).join(": ")));
     worksMarks.push(new maplibregl.Marker({ element: el, subpixelPositioning: true }).setLngLat(w.at[Math.floor(w.at.length / 2)]).addTo(map));
   }
-  if (hits.length) {
-    const p = Object.assign(document.createElement("span"), { id: "tripWorks", className: "trip-works", textContent: tr("Baustellen auf dem Weg: {n}", { n: hits.length }) });
+  for (const it of asfinagHits) {
+    const alert = it.kind === "unfall" || it.kind === "stau" || it.kind === "sperre";
+    const msg = LANG !== "de" && it.en ? it.en : it.text;
+    const label = tr(ASFINAG_LABEL[it.kind] || "Verkehr");
+    const el = worksMarkerEl(`${label}: ${it.where || it.road}`, alert, () => flash(`${label} (${it.road || "ASFINAG"}): ${msg}`));
+    const mk = new maplibregl.Marker({ element: el, subpixelPositioning: true }).setLngLat(it.at).addTo(map);
+    mk._asfinag = true;
+    worksMarks.push(mk);
+  }
+  syncAsfinagCredit();
+  if (wienHits.length || asfinagHits.length) {
+    const parts = [];
+    const severe = asfinagHits.filter((x) => x.kind === "unfall" || x.kind === "stau" || x.kind === "sperre");
+    const roads = [...new Set(asfinagHits.map((x) => x.road).filter(Boolean))].slice(0, 3);
+    const delayMin = asfinagHits.reduce((s, x) => s + (x.delay || 0), 0);
+    if (severe.length) parts.push(`${severe.length} ${tr(severe.some((x) => x.kind === "stau") ? "Stau" : severe.some((x) => x.kind === "unfall") ? "Unfall" : "Sperre")}`);
+    const worksCount = wienHits.length + (asfinagHits.length - severe.length);
+    if (worksCount) parts.push(`${worksCount} ${tr("Baustelle")}`);
+    if (delayMin > 0) parts.push(`+${delayMin} min`);
+    const suffix = roads.length ? ` (${roads.join(", ")})` : "";
+    const p = Object.assign(document.createElement("span"), {
+      id: "tripWorks",
+      className: "trip-works" + (severe.length ? " is-alert" : ""),
+      textContent: severe.length ? tr("Verkehr auf dem Weg: {list}", { list: parts.join(", ") + suffix }) : tr("Baustellen auf dem Weg: {n}", { n: worksCount }) + suffix,
+    });
     $("tripDist").after(p);
   }
 }

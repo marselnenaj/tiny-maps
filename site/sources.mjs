@@ -138,6 +138,9 @@ export const SOURCES = [
     what: "Pegelstände an Österreichs Flüssen", lic: CC_BY, credit: "Datenquelle: ehyd.gv.at", when: ["pegel"], only: "austria" },
   { id: "radar", group: "routen", name: "OpenStreetMap", icon: "radar", href: "https://github.com/marselnenaj/tiny-maps/blob/main/scripts/fetch_speedcams.py",
     what: "Radarstandorte in Österreich", lic: ODBL, credit: null, when: ["radar"], only: "austria" },
+  { id: "asfinag", group: "routen", name: "ASFINAG", icon: "triangle-alert", href: "https://www.asfinag.at/",
+    what: "Aktuelle Verkehrsmeldungen, Staus, Sperren und Baustellen auf Autobahnen und Schnellstraßen", lic: CC_BY,
+    credit: "Datenquelle: ASFINAG", when: ["austria"], only: "austria" },
 
   /* ---------- Öffis und Züge ---------- */
   { id: "wl", group: "oeffis", name: "Wiener Linien", icon: "tram-front", href: "https://www.wienerlinien.at/open-data",
