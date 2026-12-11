@@ -1676,9 +1676,18 @@ async function setWaypoint(pos, name) {
   wpEl.querySelector(".wp-name").textContent = name || "";
   wpEl.querySelector(".wp-label").textContent = "";
   wpMarker.setLngLat(pos).addTo(map);
+  placeWpName();
   await graphReady().catch(() => {});
   updateRoute();
 }
+function placeWpName() {
+  if (!waypoint) return;
+  const el = wpEl.querySelector(".wp-name");
+  if (!el || !el.textContent) return;
+  const pt = map.project(waypoint.pos);
+  el.classList.toggle("is-left", pt.x > innerWidth - 190);
+}
+map.on("moveend", placeWpName);
 // a route as drawn: where many short straight pieces turn (a roundabout, a tight bend, which the map data draws as a
 // polygon) the corners are cut round, twice; long straights and single sharp turns keep their corners. Only the
 // drawing: directions and navigation use the route as it is
