@@ -754,7 +754,7 @@ const WORLD_RANK = ["coalesce", ["get", "rank"], 99];
 const WORLD_THIN = ["any", [">=", ["zoom"], 15], ["<=", WORLD_TIER, 2]];
 // landmarks and stations from the whole-city view, everyday places soon after; where blips would overlap the rarer
 // kind keeps the spot, so a far view stays readable. A phone screen shows less ground, so every tier comes in earlier
-const LEVELS = innerWidth <= 640 ? [9.5, 10, 12.3, 13.6] : [10, 10.5, 12.8, 14.2];
+const LEVELS = innerWidth <= 640 ? [9.5, 10.2, 12.8, 13.9] : [10, 10.8, 13.5, 14.6];
 // the world adds one more: the map tiles' own points, for everywhere outside Austria
 // (a city page lies in the world as well: a world city tapped there gets them too, see "pois-w")
 const POI_LAYERS = LEVELS.map((_, i) => "pois-" + i).concat(!ISLE ? ["pois-w", "flughafen-w"] : []);
@@ -1184,7 +1184,9 @@ map.on("load", async () => {
   const DESK = [0, 12.4, 15, 16.3];
   levelOf = (k) => { const i = DESK.indexOf(FROM[k] ?? 16.3); return i < 0 ? 3 : i; };
   addPlaces(data.top);
-  map.addSource("pois", { type: "geojson", data: poiFC = { type: "FeatureCollection", features: FEATS.slice() } });
+  // cap GeoJSON tile slicing at z14: point coordinates stay exact up to z20 while eliminating z15-z18 worker retiling lag
+  // that caused stale zoomed-in blip squares to linger briefly during rapid zoom-out
+  map.addSource("pois", { type: "geojson", maxzoom: 14, data: poiFC = { type: "FeatureCollection", features: FEATS.slice() } });
   pushed = FEATS.length;
   // the places where the start flight lands come right away, so the blips are there when the camera arrives
   loadCells([HOME.center[0] - 0.07, HOME.center[1] - 0.045, HOME.center[0] + 0.07, HOME.center[1] + 0.045]);
@@ -1227,13 +1229,16 @@ map.on("load", async () => {
     sync(); map.on("moveend", sync);
   }
   for (let i = LEVELS.length - 1; i >= 0; i--) {
-    map.addLayer({ id: POI_LAYERS[i], type: "symbol", source: "pois", minzoom: LEVELS[i], filter: NONE,
+    const z0 = LEVELS[i];
+    map.addLayer({ id: POI_LAYERS[i], type: "symbol", source: "pois", minzoom: z0, filter: NONE,
       layout: { "icon-image": ["concat", "cat-", ["get", "k"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 10, .52, 13, .64, 16, .78],
                 // stations win when blips collide: U-Bahn, S-Bahn and tram first, then the rest in legend order
                 "symbol-sort-key": SORT_KEY,
-                "icon-padding": ["interpolate", ["linear"], ["zoom"], 14, 1, 18, 5], "icon-allow-overlap": false,
+                "icon-padding": ["interpolate", ["linear"], ["zoom"], 11, 10, 13.5, innerWidth > 900 ? 9 : 4, 15.5, 3, 18, 5], "icon-allow-overlap": false,
                 // on its building's roof in 3D (see roofBlips)
-                "symbol-height-offset": ["coalesce", ["get", "h"], 0] } });
+                "symbol-height-offset": ["coalesce", ["get", "h"], 0] },
+      // GPU-driven opacity ramp so rapid zoom-out fades dense tiers immediately (0 ms lag) even while tiles settle
+      paint: i > 0 ? { "icon-opacity": ["interpolate", ["linear"], ["zoom"], z0, 0, z0 + 0.55, 1] } : {} });
   }
   if (map.getLayer("player")) { map.moveLayer("player-shadow"); map.moveLayer("player"); }
   setupFavs();   // the saved places over the blips (see "the saved places on the map")
@@ -3518,7 +3523,7 @@ function setupRadarBlips() {
   if (!radar || !poiFC) return;
   const go = () => {
     for (const [k, img] of IMAGES) if (!radar.hasImage("cat-" + k)) radar.addImage("cat-" + k, img, { pixelRatio: 2 });
-    radar.addSource("pois", { type: "geojson", data: poiFC });
+    radar.addSource("pois", { type: "geojson", maxzoom: 14, data: poiFC });
     for (let i = LEVELS.length - 1; i >= 0; i--) {
       radar.addLayer({ id: "pois-" + i, type: "symbol", source: "pois", minzoom: LEVELS[i], filter: poiFilter(i),
         layout: { "icon-image": ["concat", "cat-", ["get", "k"]], "icon-size": .5, "symbol-sort-key": SORT_KEY, "icon-padding": 0 } });
@@ -13016,9 +13021,23 @@ async function previewVoice(id, btn) {
     g.hidden = !("caches" in self) || !navigator.serviceWorker;
     const helpers = { tr, LOCALE, LANG, V, DV, TILES, placeName, isIOS, inApp: IN_APP, langName: LANGS.find(([c]) => c === LANG)?.[1] || "" };
     const mod = () => import(new URL("./offline.mjs" + new URL(import.meta.url).search, import.meta.url).href);
-    const load = () => mod().then((m) => m.mount($("offlineBody"), helpers)).catch((err) => console.warn("offline maps", err));
+    const load = () => mod().then((m) => m.mount($("offlineBody"), helpers)).catch((err) => {
+      console.warn("offline maps", err);
+      const b = $("offlineBody");
+      if (b && !b.querySelector(".off-err-note")) {
+        const p = document.createElement("p");
+        p.className = "set-note off-err-note";
+        p.textContent = tr("Offline-Karten konnten gerade nicht geladen werden. Bitte Verbindung prüfen oder Seite neu laden.");
+        b.append(p);
+      }
+    });
     g.addEventListener("toggle", () => { if (g.open) load(); });
-    btn.addEventListener("click", () => { if (g.open && !panel.hidden) load(); });
+    btn.addEventListener("click", () => {
+      for (const img of panel.querySelectorAll(".look-pick img")) {
+        if (img.complete && img.naturalWidth === 0) img.src = img.getAttribute("src");
+      }
+      if (g.open && !panel.hidden) load();
+    });
     // a package on the device and a new deploy: its pages and this deploy's app files kept again, quietly, a little
     // after the start (offline.mjs keepCurrent)
     if (!g.hidden) caches.keys().then((k) => {
