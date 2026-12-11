@@ -8671,13 +8671,31 @@ async function transitRoute(later) {
   if (seq !== transitSeq || !waypoint) return;
   // "now": the Wiener Linien planner also answers with trips that already began (the walk to the stop started earlier)
   if (whenMode === "now") found = found.filter((t) => !begun(t));
-  tripList = later ? tripList.concat(found.filter((t) => !tripList.some((x) => tripKey(x) === tripKey(t)))) : found;
+  found = pickTrips(found, 5);
+  const added = later ? found.filter((t) => !tripList.some((x) => tripKey(x) === tripKey(t))) : found;
+  tripList = later ? tripList.concat(added) : added;
   if (!tripList.length) { $("tripOptions").hidden = true; $("tripLegs").hidden = true; $("tripDist").textContent = dayLimited() && !OWN_PLANNER ? dayLimitShort() : tr("keine Öffi-Verbindung"); tripBusy(false); return; }
-  renderOptions(later ? tripList.length - found.length : 0);
+  renderOptions(later ? tripList.length - added.length : 0);
   if (!later) { drawTrip(tripList[0], true); if (OWN_PLANNER) realWalks(tripList[0], seq); }
   tripBusy(false);
 }
 const tripKey = (t) => t.legs.map((l) => l.line + l.from.time).join("|");
+const tripSig = (t) => t.legs.filter((l) => !l.walk && l.line).map((l) => l.line).join("+");
+// keep distinct line combinations (e.g. S-Bahn + bus) visible instead of filling every slot with repeated departures of one tram
+function pickTrips(list, limit = 5) {
+  if (list.length <= limit) return list;
+  const picked = [], seen = new Set();
+  for (let i = 0; i < list.length && picked.length < limit; i++) {
+    const s = tripSig(list[i]);
+    if (!seen.has(s)) { seen.add(s); picked.push(i); }
+  }
+  const chosenIdx = new Set(picked);
+  for (let i = 0; i < list.length && picked.length < limit; i++) {
+    if (!chosenIdx.has(i)) { chosenIdx.add(i); picked.push(i); }
+  }
+  picked.sort((a, b) => a - b);
+  return picked.map((i) => list[i]);
+}
 // an open list for "now" drops what can no longer be reached: once a trip has begun, ask again (not while the day's
 // limit is reached: the answer would be a refusal)
 setInterval(() => {

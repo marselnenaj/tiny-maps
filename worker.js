@@ -455,12 +455,14 @@ async function trip(url, ctx) {
   // so no request can name another answer's place in the cache
   const date = url.searchParams.get("date") || "", time = url.searchParams.get("time") || "", arr = url.searchParams.get("arr") === "1";
   if ((date && !/^20\d{6}$/.test(date)) || (time && !/^\d{4}$/.test(time))) return new Response("bad time", { status: 400 });
-  const key = new Request(`https://cache.local/trip/${round(from)}/${round(to)}/${date || "-"}/${time || "-"}/${arr ? "arr" : "dep"}${wheelchair ? "/rs" : ""}`);
+  const key = new Request(`https://cache.local/trip2/${round(from)}/${round(to)}/${date || "-"}/${time || "-"}/${arr ? "arr" : "dep"}${wheelchair ? "/rs" : ""}`);
   const hit = await caches.default.match(key);
   if (hit) return hit;
   const c = (v) => v.replace(",", ":") + ":WGS84[DD.ddddd]";
   const q = new URLSearchParams({ type_origin: "coord", name_origin: c(from), type_destination: "coord", name_destination: c(to),
-    outputFormat: "JSON", coordOutputFormat: "WGS84[DD.ddddd]", calcNumberOfTrips: "4", ptOptionsActive: "1", itdTripDateTimeDepArr: arr ? "arr" : "dep" });
+    outputFormat: "JSON", coordOutputFormat: "WGS84[DD.ddddd]", calcNumberOfTrips: "8", ptOptionsActive: "1", useRealtime: "1",
+    includedMeans: "checkbox", itdTripDateTimeDepArr: arr ? "arr" : "dep" });
+  for (let m = 0; m <= 11; m++) q.set(`inclMOT_${m}`, "on");
   // barrier-free: no stairs or escalators, low-floor vehicles, step-free changes (the planner's mobility options)
   if (wheelchair) for (const [k, v] of Object.entries({ imparedOptionsActive: "1", wheelchair: "on", noSolidStairs: "on", noEscalators: "on", lowPlatformVhcl: "on" })) q.set(k, v);
   if (date) q.set("itdDate", date);
@@ -468,10 +470,18 @@ async function trip(url, ctx) {
   let up;
   try { up = await ask("https://www.wienerlinien.at/ogd_routing/XML_TRIP_REQUEST2?" + q, { headers: { Accept: "application/json" } }); } catch (e) { if (e instanceof Busy) return slowDown(); throw e; }
   if (!up?.ok) return new Response("upstream " + (up?.status || "timeout"), { status: 502 });
-  const raw = await up.json().catch(() => null);
+  // EFA occasionally sends ISO-8859-1 / Windows-1252 bytes without a charset header
+  const buf = await up.arrayBuffer().catch(() => null);
+  let raw = null;
+  if (buf) {
+    let text;
+    try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+    catch { text = new TextDecoder("windows-1252").decode(buf); }
+    try { raw = JSON.parse(text); } catch {}
+  }
   if (!raw) return new Response("upstream answer", { status: 502 });
   const pt = (p) => ({ name: (p.nameWO || p.name || "").replace(/^Wien[ ,]+/, ""), time: p.dateTime?.rtTime || p.dateTime?.time || "" });
-  const trips = (raw.trips || []).slice(0, 4).map((t) => ({
+  const trips = (raw.trips || []).slice(0, 8).map((t) => ({
     duration: t.duration, changes: +t.interchange || 0,
     legs: (t.legs || []).map((l) => {
       const walk = ["99", "100"].includes(String(l.mode?.type)) || l.mode?.code === "-1";
