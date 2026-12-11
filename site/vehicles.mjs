@@ -1351,13 +1351,20 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // or all beyond the same edge of the screen by more than a third of it. Tilted, the view's box reaches far beyond
   // the screen, and most of the vehicles in it are never seen (37 in the box over the Ring at zoom 17, 3 to 5 on
   // screen): those get no model. (m: the frame's matrix, see matrixOf)
+  const terrOn = () => map.getTerrain?.()?.source === "topo-dem";
+  const terrAt = (lon, lat) => {
+    if (!terrOn()) return 0;
+    const e = map.queryTerrainElevation?.([lon, lat]);
+    return Number.isFinite(e) ? e + 0.25 : 0;
+  };
   const EDGES = [[0, 1], [0, -1], [1, 1], [1, -1]];
   const outOfSight = (q, m) => {
     const p = P[q.pi], V = typeOf(q.pi, q.key), half = V.total / 2 + 2, seen = [];
     for (const d of [0, half, -half]) {
       const at = d || p.kind === "bus" ? courseAt(p, q.along + d) : [q.x, q.y], c = maplibregl.MercatorCoordinate.fromLngLat([at[0], at[1]], 0);
-      const x = c.x - origin[0], y = c.y - origin[1], top = (V.h + 3 + (q.under ? 0 : liftAt(p, q.along + d))) * c.meterInMercatorCoordinateUnits();
-      for (const z of [0, top]) {
+      const u = c.meterInMercatorCoordinateUnits(), tz = terrAt(at[0], at[1]) * u;
+      const x = c.x - origin[0], y = c.y - origin[1], top = (V.h + 3 + (q.under ? 0 : liftAt(p, q.along + d))) * u;
+      for (const z of [tz, tz + top]) {
         const w = m[3] * x + m[7] * y + m[11] * z + m[15];
         if (w > 0) seen.push([(m[0] * x + m[4] * y + m[8] * z + m[12]) / w, (m[1] * x + m[5] * y + m[9] * z + m[13]) / w]);
       }
@@ -1600,16 +1607,17 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         const part = V.parts[k], l = part.len, { bx, by, ux, uy, mid } = poses[k];
         // (its body leaning out of a bend: the roll in the length of its way, see CAR_VS; turned round, the other way)
         const roll = speed > 0.5 ? rollOf(mid, speed) : 0, rx = ux * (1 + roll), ry = uy * (1 + roll), qx = -ux * (1 - roll), qy = -uy * (1 - roll);
-        // on a viaduct: up on its deck; on a ramp tilted along its length, from the height at its back to the height
-        // at its front (level parts at their own heights would show steps)
-        const liftB = under ? 0 : liftAt(p, mid - l / 2), liftF = under ? 0 : liftAt(p, mid + l / 2);
+        // on a viaduct or 3D terrain: up on its deck / slope, tilted from the height at its back to its front
+        const tb = terrOn() ? terrAt(bx, by) : 0;
+        const tf = terrOn() ? terrAt(bx + (ux * l) / kxAt(by), by + (uy * l) / ky) : 0;
+        const liftB = (under ? 0 : liftAt(p, mid - l / 2)) + tb, liftF = (under ? 0 : liftAt(p, mid + l / 2)) + tf;
         // the part's back on the map once, its other points by the metre from there, east, north and up (over a
         // part's length the map is flat to well under a millimetre)
         const c0 = maplibregl.MercatorCoordinate.fromLngLat([bx, by], 0), ox = c0.x - origin[0], oy = c0.y - origin[1];
         const sx = 1 / (360 * kxAt(by)), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
         if (under) {
           // in a tunnel: the flat outline only
-          const pt = (a, s) => [ox + (ux * a - uy * s) * sx, oy + (uy * a + ux * s) * sy, 0.05 * sz], hw = V.w / 2;
+          const pt = (a, s) => [ox + (ux * a - uy * s) * sx, oy + (uy * a + ux * s) * sy, (tb + 0.05) * sz], hw = V.w / 2;
           outline[0] = l; outline[1] = V.w;
           face(ghost, [pt(0, hw), pt(l, hw), pt(l, -hw), pt(0, -hw)], [[0, 0], [l, 0], [l, V.w], [0, V.w]], 0, 0, l, V.w, p.c, outline, 1.08);
           continue;
@@ -1908,12 +1916,13 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     badgeFading = fading;
     const count = shown.length;
     if (bv.length < count * 28) bv = new Float32Array(Math.max(count * 28, bv.length * 2));
-    const v = bv, ox = origin[0], oy = origin[1];
+    const v = bv, ox = origin[0], oy = origin[1], useProj = far || terrOn();
     for (let n = 0; n < count; n++) {
       const f = shown[n], q = f.q, p = P[q.pi], at = atlas.get(p.line + "|" + p.hex);
-      // (the map's own Mercator x and y of the place, without making an object for it)
+      // (the map's own Mercator x and y of the place, without making an object for it; on 3D terrain use map.project
+      // so every vehicle badge stays locked onto the exact terrain surface with zero tilt parallax)
       let mx, my;
-      if (far) { const s = map.project([q.x, q.y]); mx = (s.x / cw) * 2 - 1; my = 1 - (s.y / ch) * 2; }
+      if (useProj) { const s = map.project([q.x, q.y]); mx = (s.x / cw) * 2 - 1; my = 1 - (s.y / ch) * 2; }
       else { mx = (180 + q.x) / 360 - ox; my = (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (q.y * Math.PI) / 360))) / 360 - oy; }
       const hw = at.w * scale / 2, hh = ATLAS_H * scale / 2, alpha = (q.under ? 0.6 : 1) * f.a;
       const u0 = at.x / atlasW, u1 = (at.x + at.w) / atlasW, v0 = at.y / atlasH, v1 = (at.y + ATLAS_H) / atlasH;
@@ -1925,8 +1934,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       v[i] = mx; v[i + 1] = my; v[i + 2] = -hw; v[i + 3] = hh - lift; v[i + 4] = u0; v[i + 5] = v1; v[i + 6] = alpha;
     }
     gl.useProgram(progTag.p);
-    // (far: the corners' places are on the screen already, in clip space)
-    gl.uniformMatrix4fv(progTag.u.u_matrix, false, far ? IDENTITY : matrix);
+    // (far or 3D terrain: the corners' places are on the screen already, in clip space)
+    gl.uniformMatrix4fv(progTag.u.u_matrix, false, useProj ? IDENTITY : matrix);
     // (CSS pixels to clip space by the canvas's own size: the map draws at most two device pixels per CSS pixel, so on a
     // phone with three the device pixel ratio made every display half as big again as meant)
     gl.uniform2f(progTag.u.u_px, 2 / cw, 2 / ch);
@@ -2076,7 +2085,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         if (only != null && q.key !== only) continue;
         const p = P[q.pi], V = typeOf(q.pi, q.key);
         const c = maplibregl.MercatorCoordinate.fromLngLat([q.x, q.y], 0), u = c.meterInMercatorCoordinateUnits();
-        const cx = c.x - hitO[0], cy = c.y - hitO[1], cz = ((q.under ? 0 : liftAt(p, q.along)) + V.h / 2) * u;
+        const cx = c.x - hitO[0], cy = c.y - hitO[1], cz = ((q.under ? 0 : liftAt(p, q.along)) + terrAt(q.x, q.y) + V.h / 2) * u;
         // (its size on screen at its middle, in pixels a metre, for the larger boxes)
         let pad = 0;
         if (grow) {
@@ -2092,7 +2101,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         placeParts(p, V, q.along, q.side);
         for (let k = 0; k < V.parts.length; k++) {
           const l = V.parts[k].len, { bx, by, ux, uy, mid } = poses[k];
-          const liftB = q.under ? 0 : liftAt(p, mid - l / 2), liftF = q.under ? 0 : liftAt(p, mid + l / 2), slope = (liftF - liftB) / l;
+          const tb = terrOn() ? terrAt(bx, by) : 0, tf = terrOn() ? terrAt(bx + (ux * l) / kxAt(by), by + (uy * l) / ky) : 0;
+          const liftB = (q.under ? 0 : liftAt(p, mid - l / 2)) + tb, liftF = (q.under ? 0 : liftAt(p, mid + l / 2)) + tf, slope = (liftF - liftB) / l;
           const c0 = maplibregl.MercatorCoordinate.fromLngLat([bx, by], 0), ox = c0.x - hitO[0], oy = c0.y - hitO[1];
           const sx = 1 / (360 * kxAt(by)), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
           // the ray in the part's own frame (as CAR_VS places it): a along it from its back, s to its left, z up
@@ -2146,7 +2156,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     placeParts(p, V, q.along, q.side);
     return V.parts.map((part, k) => {
       const l = part.len, { bx, by, ux, uy, mid } = poses[k];
-      const liftB = q.under ? 0 : liftAt(p, mid - l / 2), liftF = q.under ? 0 : liftAt(p, mid + l / 2), slope = (liftF - liftB) / l;
+      const tb = terrOn() ? terrAt(bx, by) : 0, tf = terrOn() ? terrAt(bx + (ux * l) / kxAt(by), by + (uy * l) / ky) : 0;
+      const liftB = (q.under ? 0 : liftAt(p, mid - l / 2)) + tb, liftF = (q.under ? 0 : liftAt(p, mid + l / 2)) + tf, slope = (liftF - liftB) / l;
       const c0 = maplibregl.MercatorCoordinate.fromLngLat([bx, by], 0), ox = c0.x - hitO[0], oy = c0.y - hitO[1];
       const sx = 1 / (360 * kxAt(by)), sy = -1 / (360 * ky * Math.cos(by * R)), sz = c0.meterInMercatorCoordinateUnits();
       const at = (a, s, z) => toPx(ox + (ux * a - uy * s) * sx, oy + (uy * a + ux * s) * sy, (z + liftB + slope * a) * sz);
@@ -2311,7 +2322,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (!q) return null;
       const p = P[q.pi], half = pickType(p, q.key).total / 2;
       const [x, y] = courseAt(p, q.along, q.along), [bx, by] = courseAt(p, q.along - half, q.along), [fx, fy] = courseAt(p, q.along + half, q.along);
-      return { lng: x, lat: y, alt: q.under ? 0 : liftAt(p, q.along), bearing: (Math.atan2((fx - bx) * kxAt(y), (fy - by) * ky) * 180) / Math.PI, under: q.under, len: half * 2 };
+      return { lng: x, lat: y, alt: (q.under ? 0 : liftAt(p, q.along)) + terrAt(x, y), bearing: (Math.atan2((fx - bx) * kxAt(y), (fy - by) * ky) * 180) / Math.PI, under: q.under, len: half * 2 };
     },
     state(key) {
       const q = pose(key); return q && { k: q.k, t0: q.t0, live: q.live || q.rt, late: q.late || 0, wl: q.wl, under: !!q.under };
@@ -2334,7 +2345,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       for (const j of [q.k, q.k + 1]) if (p.at[j] != null) stop = Math.min(stop, Math.abs(p.at[j] - q.along));
       // (ahead: metres from the vehicle's middle on to the next stop's place, for a train's DMI)
       const ahead = p.at[q.k + 1] != null ? p.at[q.k + 1] - q.along : null;
-      return { lng, lat, alt: (q.under ? 0 : liftAt(p, ps[k].mid)) + eye.h, bearing: (Math.atan2(o.ux, o.uy) * 180) / Math.PI, under: q.under, type: V.name, kind: p.kind, parts, stop, ahead,
+      return { lng, lat, alt: (q.under ? 0 : liftAt(p, ps[k].mid)) + terrAt(lng, lat) + eye.h, bearing: (Math.atan2(o.ux, o.uy) * 180) / Math.PI, under: q.under, type: V.name, kind: p.kind, parts, stop, ahead,
         // (Wien's own vehicle: its line one of Wien's, no other city's fleet; a type given to any city's trams or buses
         // (the ULF B, the Citaro) has its cab only there)
         local: !p.anyLine && !p.fleet };

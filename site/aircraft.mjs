@@ -1674,12 +1674,13 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         if (!p.pose || (only && p.hex !== only)) continue;
         const { lat, lon, h } = p.pose, sp = p.spec;
         const [mx, my] = merc(lon, lat), mpu = EARTH * Math.cos(lat * R);   // metres per Mercator unit here
+        const gnd = !gt && map.getTerrain?.()?.source === "topo-dem" ? (map.queryTerrainElevation?.([lon, lat]) || 0) : 0;
         // (true size from the cockpit: the view's middle lies far ahead there, and the least size meant for an overview made
         // the aircraft on the ground beside the window giants)
         const least = (MIN_PX[sp.cls] || 28) * far, px = p.hex === focus ? focusPx(z, least, riding ? MARK_RIDE_Z : 12) : least;
         const k = hidden ? 1 : Math.max(1, (px * mpp) / sp.L);
         // flat: in Mercator units from the middle of the view; on the globe on the unit sphere from the view's middle
-        let x = mx - origin[0], y = my - origin[1], hz = drawnHeight(h) / mpu, s = k / mpu, u = 0;
+        let x = mx - origin[0], y = my - origin[1], hz = (drawnHeight(h) + gnd) / mpu, s = k / mpu, u = 0;
         let [cx, cy, cw] = clip(m, x, y, hz);
         if (gt) {
           u = drawnHeight(h) / RU;
@@ -1715,7 +1716,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         // (where the top of its tail is on screen, flat map only: close up the badge goes above that, not onto the aircraft)
         let tsy = sy;
         if (!gt) { const [, ty, tw] = clip(m, x, y, hz + (sp.H || 10) * s); if (tw > 0) tsy = Math.max(sy, ty / tw); }
-        const d = { p, sx, sy, tsy, x, y, hz, s, mi, mpu, u, k, px };
+        const d = { p, sx, sy, tsy, x, y, hz, s, mi, mpu, u, k, px, gnd };
         drawn.push(d);
         fastest = Math.max(fastest, (p.base.gs || 0) / mpp);
         // (the one in focus far out: the page element instead, the model not drawn; still among the drawn, for a tap,
@@ -1771,7 +1772,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
           const kh = Math.min(1, h / 3000), si = SH[p.model];
           for (const [spread, a] of [[1, 0.3 * (1 - kh)], [1.07 + 0.28 * kh, 0.1 + 0.05 * (1 - kh)]]) {
             i = at[si]++ * ST;
-            inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0.15 / mpu; put(i, 0.15 / RU);
+            inst[i] = x; inst[i + 1] = y; inst[i + 2] = (0.15 + (d.gnd || 0)) / mpu; put(i, 0.15 / RU);
             inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s;
             inst[i + 6] = spread; inst[i + 7] = 0; inst[i + 8] = 0; inst[i + 9] = 0; inst[i + 10] = 0;
             inst[i + 11] = al * a; inst[i + 12] = 0; inst[i + 13] = 0;
@@ -1779,9 +1780,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         }
         if (stalks && h > 30) {
           i = at[STALK]++ * ST;
-          inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0; put(i, 0);
+          inst[i] = x; inst[i + 1] = y; inst[i + 2] = (d.gnd || 0) / mpu; put(i, 0);
           inst[i + 3] = 1; inst[i + 4] = 0; inst[i + 5] = (1.2 * mpp) / (gt ? RU : mpu);
-          inst[i + 6] = 0; inst[i + 7] = 0; inst[i + 8] = 0.04; inst[i + 9] = 0.07; inst[i + 10] = 0.12; inst[i + 11] = al * 0.55; inst[i + 12] = gt ? u : hz; inst[i + 13] = 0;
+          inst[i + 6] = 0; inst[i + 7] = 0; inst[i + 8] = 0.04; inst[i + 9] = 0.07; inst[i + 10] = 0.12; inst[i + 11] = al * 0.55; inst[i + 12] = gt ? u : hz - (d.gnd || 0) / mpu; inst[i + 13] = 0;
         }
       }
       // (the route's pieces: from a place along its way east and north for a length, rising, so wide; dashed beyond
