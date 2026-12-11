@@ -13412,7 +13412,7 @@ function miniCredits(s = miniSrc) {
   const c = document.querySelector(".mini-compact");
   if (c) c.textContent = line;
 }
-let mini = null, real = null, sat = null, gel = null, terrainMod = null;
+let mini = null, real = null, gel = null, terrainMod = null;
 const loadTerrainMod = () => (terrainMod ??= import(`./terrain.mjs?v=${V}`).catch(() => { terrainMod = null; return null; }));
 const stile = {};
 const makeStil = (id, noteId) => ({
@@ -13450,12 +13450,6 @@ const LOOKS = {
     },
     enter(l) { l.fly(flying ? flying.view || "chase" : false); l.view(riding?.ego ? "ego" : riding?.side ? "side" : null); },
     boden: () => real.boden() },
-  satellit: { photo: true, notes: () => ["noteLookSat"], get on() { return sat; },
-    async start(photos) {
-      const m = await loadTerrainMod();
-      if (!m) return;
-      sat ??= m.startSatellit(map, { src: photos, onSources: (s) => miniCredits(s), world: WORLD });
-    } },
   gelaende: { notes: () => ["noteLookGelaende"], get on() { return gel; },
     async start() {
       const m = await loadTerrainMod();
@@ -13479,7 +13473,7 @@ async function applyLook() {
   const want = lookWanted(), L = LOOKS[want], photo = !!L.photo;
   $("orthoCredit").hidden = !photo;
   $("satCredit").hidden = !(photo && WORLD);
-  $("demCredit").hidden = !(want === "real" || want === "gelaende" || localStorage.getItem("tv-3d-terrain") === "on");
+  $("demCredit").hidden = !(want === "real" || want === "gelaende" || want === "aufbau" || localStorage.getItem("tv-3d-terrain") === "on");
   // (and on the map itself while the look is on: "Datenquelle: basemap.at" in the footer, as basemap.at asks, the
   // City of Vienna's with its photo, the satellite pictures' with theirs, see miniCredits)
   if (!photo) { for (const id of ["miniCredit", "miniCreditWien", "miniCreditS2", "miniCreditBM", "miniCreditDem"]) $(id).hidden = true; for (const a of natLinks.values()) a.hidden = true; miniCredits.last = ""; }
@@ -13510,6 +13504,7 @@ async function applyLook() {
     landmarks?.place();
     // (Realistisch brings the streets and facades close up with it, and takes them along when it goes)
     if (!bodenOn()) boden?.off(); else if (boden) boden.apply(); else maybeBoden();
+    applyTerrain3d();
   };
   // (the style's own layers are there from its first load on; isStyleLoaded is false again while any source loads)
   if (map.getLayer("block")) go(); else map.once("load", go);
@@ -13570,18 +13565,20 @@ for (const r of document.querySelectorAll('input[name="look"]')) {
 /* ---------- Ebenen-Button & Popover (Kartenart + 3D-Berge + Live-Overlays) ---------- */
 let terrain3d = localStorage.getItem("tv-3d-terrain") === "on";
 async function applyTerrain3d() {
-  const on = terrain3d || lookChosen() === "gelaende";
-  if (!on && !terrainMod) return;
+  const cur = lookChosen();
+  const on = terrain3d || cur === "gelaende" || cur === "aufbau";
+  const shade = cur === "aufbau";
+  if (!on && !shade && !terrainMod) return;
   const m = await loadTerrainMod();
   if (!m) return;
-  m.set3dTerrain(map, on, (s) => miniCredits(s));
-  if ($("demCredit")) $("demCredit").hidden = !(on || lookChosen() === "real");
+  m.set3dTerrain(map, on, (s) => miniCredits(s), { shade });
+  if ($("demCredit")) $("demCredit").hidden = !(on || cur === "real");
   if ($("miniCreditDem")) $("miniCreditDem").hidden = !on;
 }
 function syncLayersPop() {
   const cur = lookChosen();
   for (const b of document.querySelectorAll("#lpLooks .lp-lk")) b.setAttribute("aria-pressed", String(b.dataset.look === cur));
-  $("lpTerrain")?.setAttribute("aria-pressed", String(terrain3d || cur === "gelaende"));
+  $("lpTerrain")?.setAttribute("aria-pressed", String(terrain3d || cur === "gelaende" || cur === "aufbau"));
   $("lpTraffic")?.setAttribute("aria-pressed", String(trafficOn()));
   if ($("lpTraffic")) $("lpTraffic").hidden = WORLD;
   $("lpWarn")?.setAttribute("aria-pressed", String(warnOn()));
@@ -13626,7 +13623,7 @@ addEventListener("pointerdown", (e) => {
   if (pop && !pop.hidden && !pop.contains(e.target) && e.target !== $("layersBtn") && !$("layersBtn")?.contains(e.target)) toggleLayersPop(false);
 }, true);
 addEventListener("keydown", (e) => { if (e.key === "Escape" && $("layersPop") && !$("layersPop").hidden) toggleLayersPop(false); });
-map.on("load", () => { if (terrain3d) applyTerrain3d(); syncLayersPop(); });
+map.on("load", () => { if (terrain3d || lookChosen() === "aufbau") applyTerrain3d(); syncLayersPop(); });
 applyLook();
 lookNotes();
 /* ---------- Entdeckt (site/explored.mjs, docs/explored.md, Bogen page "Entdeckt"): the places you have been, as fog
@@ -14260,7 +14257,7 @@ function sourcesNow() {
     warn: !!$("warnCredit") && !$("warnCredit").hidden, warnWorld: !!$("warnWorldCredit") && !$("warnWorldCredit").hidden, pegel: !!$("pegelCredit") && !$("pegelCredit").hidden, feiertage: holidaysUsed(),
     events: !!evM && eventsOn() && evM.shown().some(([e]) => e.g === "wien"), eventsorg: !!evM && eventsOn() && evM.shown().some(([e]) => e.g === "org"),
     lang: LANG, voice: HAS_VOICE, asr: !!asrModel(),
-    look, lookName: { spiel: "Spiel", mini: "Miniatur", real: "Realistisch", vektor: "Vektor", pergament: "Pergament", aufbau: "Aufbau", kartentisch: "Kartentisch", pixel: "Pixel" }[look] || "Spiel",
+    look, lookName: { spiel: "Spiel", mini: "Miniatur", real: "Realistisch", gelaende: "Gelände", vektor: "Vektor", pergament: "Pergament", aufbau: "Aufbau", kartentisch: "Kartentisch", pixel: "Pixel" }[look] || "Spiel",
     place: FOCUS ? placeName(FOCUS.name) : CITY.name, language,
   };
 }

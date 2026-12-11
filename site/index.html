@@ -113,8 +113,8 @@
     <div class="lp-head"><span>Kartenart</span><button type="button" id="lpAllLooks" class="lp-all">Alle Stile</button></div>
     <div class="lp-looks" id="lpLooks">
       <button type="button" class="lp-lk" data-look="spiel"><b>Spiel</b><span>Standard 3D</span></button>
+      <button type="button" class="lp-lk" data-look="mini"><b>Miniatur</b><span>Luftbild wie Modell</span></button>
       <button type="button" class="lp-lk" data-look="real"><b>Realistisch</b><span>Fassaden &amp; Sonne</span></button>
-      <button type="button" class="lp-lk" data-look="satellit"><b>Satellit</b><span>Luftbilder + Straßen</span></button>
       <button type="button" class="lp-lk" data-look="gelaende"><b>Gelände</b><span>Relief &amp; 3D-Berge</span></button>
     </div>
     <div class="lp-head"><span>Ebenen</span></div>
@@ -187,13 +187,12 @@
     <details class="set-grp" name="setGroup" id="grpMap" open>
       <summary><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.1 5.55a2 2 0 0 0 1.8 0l3.65-1.83A1 1 0 0 1 21 4.62v12.76a1 1 0 0 1-.55.9l-4.55 2.27a2 2 0 0 1-1.8 0l-4.2-2.1a2 2 0 0 0-1.8 0l-3.65 1.83A1 1 0 0 1 3 19.38V6.62a1 1 0 0 1 .55-.9L8.1 3.45a2 2 0 0 1 1.8 0z"/><path d="M15 5.76v15M9 3.24v15"/></svg></span><span class="set-gt"><span class="set-gn">Karte</span><span class="set-gs"></span></span><svg class="set-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
       <div class="set-gb">
-        <fieldset class="set-look" id="rowLook" aria-describedby="noteLookSpiel noteLook noteLookWorld noteLookReal noteLookSat noteLookGelaende noteLookVektor noteLookPergament noteLookAufbau noteLookKartentisch noteLookPixel">
+        <fieldset class="set-look" id="rowLook" aria-describedby="noteLookSpiel noteLook noteLookWorld noteLookReal noteLookGelaende noteLookVektor noteLookPergament noteLookAufbau noteLookKartentisch noteLookPixel">
           <legend>Kartenstil</legend>
           <div class="look-pick">
             <label><input type="radio" name="look" value="spiel"><img src="/icons/look-spiel.webp" alt="" width="128" height="72" loading="lazy" decoding="async"><span>Spiel</span></label>
             <label><input type="radio" name="look" value="mini"><img src="/icons/look-mini.webp" alt="" width="128" height="72" loading="lazy" decoding="async"><span>Miniatur</span></label>
             <label><input type="radio" name="look" value="real"><img src="/icons/look-real.webp" alt="" width="128" height="72" loading="lazy" decoding="async"><span>Realistisch</span></label>
-            <label><input type="radio" name="look" value="satellit"><img src="/icons/look-mini.webp" alt="" width="128" height="72" loading="lazy" decoding="async"><span>Satellit</span></label>
             <label><input type="radio" name="look" value="gelaende"><img src="/icons/look-spiel.webp" alt="" width="128" height="72" loading="lazy" decoding="async"><span>Gelände</span></label>
             <label><input type="radio" name="look" value="vektor"><img src="/icons/look-vektor.webp" alt="" width="128" height="72" loading="lazy" decoding="async"><span>Vektor</span></label>
             <label><input type="radio" name="look" value="pergament"><img src="/icons/look-pergament.webp" alt="" width="128" height="72" loading="lazy" decoding="async"><span>Pergament</span></label>
@@ -204,12 +203,11 @@
           <p class="set-note" id="noteLookSpiel">Klare Formen wie im Videospiel. Lädt wenig Daten.</p>
           <p class="set-note" id="noteLook">Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.</p>
           <p class="set-note" id="noteLookReal" hidden>Das echte Luftbild mit Sonne, Dunst und Bäumen, beim Mitfliegen mit Gelände. Am schönsten beim Mitfahren und Mitfliegen. Lädt mehr Daten.</p>
-          <p class="set-note" id="noteLookSat" hidden>Reine Luft- und Satellitenbilder (Blue Marble, Sentinel-2 und freie nationale Orthofotos) mit Straßen- und Ortsnamen.</p>
           <p class="set-note" id="noteLookGelaende" hidden>Topografische Geländekarte mit Höhenstufen, Reliefschummerung und 3D-Bergen aus freien Höhendaten.</p>
           <p class="set-note" id="noteLookWorld" hidden>Miniatur malt die ganze Welt aus Satellitenbildern, Länder mit freien Luftbildern ganz scharf. Anderswo kehrt ganz nah der Spiel-Look zurück.</p>
           <p class="set-note" id="noteLookVektor" hidden>Leuchtende Linien auf Schwarz, alles Bewegte in Bernstein. Lädt wenig Daten.</p>
           <p class="set-note" id="noteLookPergament" hidden>Als handkolorierter Plan, die Route rot gestrichelt. Lädt wenig Daten.</p>
-          <p class="set-note" id="noteLookAufbau" hidden>Pastellfarbene Klötze, die Dachfarbe zeigt die Höhe. Lädt wenig Daten.</p>
+          <p class="set-note" id="noteLookAufbau" hidden>Pastellfarbene Klötze und 3D-Berge, die Dachfarbe zeigt die Höhe.</p>
           <p class="set-note" id="noteLookKartentisch" hidden>Gedruckte Karte mit Spielsteinen und Stecknadeln. Lädt wenig Daten.</p>
           <p class="set-note" id="noteLookPixel" hidden>Die Stadt in groben Bildpunkten wie in der 16-Bit-Zeit. Lädt wenig Daten.</p>
         </fieldset>
