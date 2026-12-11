@@ -1907,6 +1907,8 @@ function selectRouteAlt(idx) {
   $("tripDist").textContent = `${fmtTime(r.seconds)}, ${fmtDist(r.metres)}` + (r.walk?.length ? tr(", letztes Stück schieben") : "");
   renderRouteAlts();
   renderAlongBar(r);
+  pulseIn($("tripDist"));
+  if (!$("tripElev")?.hidden) pulseIn($("tripElev"));
 }
 function stopsAlongLine(line, seconds, profile, kind, doneM = 0) {
   if (!line || line.length < 2) return [];
@@ -2045,12 +2047,14 @@ function syncOeffiMode() {
   if (!ok && tripMode === "oeffi") modeBox.querySelector('[data-mode="auto"]')?.click();
   syncAccess();
   syncWhen();
+  syncSeg(modeBox, true);
 }
 async function updateRoute() {
   if (!waypoint || nav.on) return;
   tripBusy(true);
   clearTransit(true);
   $("trip").hidden = false;
+  requestAnimationFrame(() => { syncSeg(modeBox, true); syncSeg($("tripWhen")?.querySelector(".when-modes"), true); });
   setGoalField(waypoint.name || tr("Punkt auf der Karte"));
   $("tripCharge").hidden = WORLD || tripMode !== "auto";
   renderRouteOpts();
@@ -2092,6 +2096,10 @@ async function updateRoute() {
   $("tripDist").textContent = `${fmtTime(r.seconds)}, ${fmtDist(r.metres)}` + (r.walk?.length ? tr(", letztes Stück schieben") : "");
   renderRouteAlts();
   renderAlongBar(r);
+  pulseIn($("tripDist"));
+  if (!$("tripAlts")?.hidden) pulseIn($("tripAlts"));
+  if (!$("tripElev")?.hidden) pulseIn($("tripElev"));
+  if (!$("navGo").hidden) pulseIn($("navGo"));
   if (r.line.length > 2) setHeading(bearingOf(r.line[0], r.line[Math.min(2, r.line.length - 1)]));
   // a route that leaves the screen: show all of it
   const cvs = map.getCanvas(), w = cvs.clientWidth, h = cvs.clientHeight;
@@ -8626,14 +8634,43 @@ function syncAccess() {
 }
 $("access").addEventListener("click", () => { tripBusy(true); access = !access; linkParam("bf", access ? "1" : null); syncAccess(); updateRoute(); });
 const accessQuery = (profile) => (access && profile === "foot" ? "&rollstuhl=1" : "");
+// sliding pill indicator for segmented controls (.trip-modes, .when-modes) + gentle reveal on mode/option switch
+function syncSeg(box, instant = false) {
+  if (!box) return;
+  const active = box.querySelector('button[aria-pressed="true"]:not([hidden])');
+  if (!active || !active.offsetWidth) return;
+  const first = !box.classList.contains("has-thumb");
+  if (instant || first) box.classList.add("no-anim");
+  box.style.setProperty("--seg-x", active.offsetLeft + "px");
+  box.style.setProperty("--seg-w", active.offsetWidth + "px");
+  box.classList.add("has-thumb");
+  if (instant || first) {
+    box.offsetWidth; // flush layout before re-enabling transitions
+    box.classList.remove("no-anim");
+  }
+}
+function pulseIn(el) {
+  if (!el || reduceMotion) return;
+  el.classList.remove("trip-anim");
+  void el.offsetWidth;
+  el.classList.add("trip-anim");
+}
+if (typeof ResizeObserver !== "undefined") {
+  const segRO = new ResizeObserver((entries) => { for (const e of entries) syncSeg(e.target, true); });
+  segRO.observe(modeBox);
+  const wm = $("tripWhen")?.querySelector(".when-modes");
+  if (wm) segRO.observe(wm);
+}
 for (const b of modeBox.querySelectorAll("button")) b.addEventListener("click", () => {
   if (waypoint) tripBusy(true);   // (before the row of buttons changes: the sheet moves once, with the answer)
   tripMode = b.dataset.mode;
   linkParam("mit", tripMode === "auto" ? null : tripMode);
   for (const x of modeBox.querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
+  syncSeg(modeBox);
   syncAccess();
   renderRouteOpts();
   renderViaStops();
+  pulseIn($("tripOpts"));
   updateRoute();
 });
 const fmtCoord = (p) => `${p[0].toFixed(5)},${p[1].toFixed(5)}`;
@@ -8742,20 +8779,96 @@ function renderOptions(select = 0) {
   });
   box.append(more);
   box.hidden = false;
+  if (!select) pulseIn(box);
   if (select) box.querySelectorAll(".opt")[select]?.scrollIntoView({ block: "nearest" });
 }
+const hhmmMin = (s) => {
+  const p = String(s || "").split(":").map(Number);
+  return p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? p[0] * 60 + p[1] : null;
+};
+const minsBetween = (a, b) => {
+  const ma = hhmmMin(a), mb = hhmmMin(b);
+  if (ma == null || mb == null) return null;
+  const d = (mb - ma + 1440) % 1440;
+  return d <= 720 ? d : null;
+};
+const fmtLegDur = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`);
 function drawTrip(t, first = false) {
   const [h, m] = (t.duration || "0:0").split(":").map(Number);
   $("tripDist").textContent = `${h ? h + " h " : ""}${m} min` + (t.changes ? (LANG === "de" ? `, ${t.changes}x umsteigen` : ", " + navText(t.changes > 1 ? "{n} changes" : "{n} change", { n: t.changes })) : "");
   const legs = $("tripLegs");
-  legs.replaceChildren(...t.legs.filter((l) => l.from.name !== l.to.name || (l.walk && l.path.length > 3)).map((l) => {
+  const rawLegs = t.legs || [];
+  const firstRideIdx = rawLegs.findIndex((l) => !l.walk);
+  const lastRideIdx = rawLegs.reduce((acc, l, idx) => (!l.walk ? idx : acc), -1);
+  const rows = [];
+  const makeWalkRow = (l, trailing) => {
     const el = document.createElement("div"); el.className = "leg";
-    const time = document.createElement("span"); time.className = "leg-time"; time.textContent = l.from.time;
-    if (l.walk) { el.append(time, Object.assign(document.createElement("span"), { className: "leg-walk", textContent: tr("zu Fuß") }), Object.assign(document.createElement("span"), { className: "leg-to", textContent: l.to.name })); }
-    else el.append(time, badge(l.line, l.colour), Object.assign(document.createElement("span"), { className: "leg-to", textContent: tr("{a} bis {b}", { a: l.from.name, b: l.to.name }) }));
+    const dur = minsBetween(l.from.time, l.to.time);
+    el.append(
+      Object.assign(document.createElement("span"), { className: "leg-time", textContent: l.from.time }),
+      Object.assign(document.createElement("span"), { className: "leg-walk", textContent: tr("zu Fuß") }),
+      Object.assign(document.createElement("span"), { className: "leg-to", textContent: l.to.name })
+    );
+    const meta = trailing
+      ? (dur > 0 ? `${fmtLegDur(dur)} · ${tr("an {time}", { time: l.to.time })}` : (l.to.time ? tr("an {time}", { time: l.to.time }) : ""))
+      : (dur > 0 ? fmtLegDur(dur) : "");
+    if (meta) el.append(Object.assign(document.createElement("span"), { className: "leg-dur", textContent: meta }));
     return el;
-  }));
+  };
+  let prevRide = null, midWalkMin = 0;
+  for (let i = 0; i < rawLegs.length; i++) {
+    const l = rawLegs[i];
+    if (l.walk) {
+      if (firstRideIdx === -1 || i < firstRideIdx || i > lastRideIdx) {
+        if (l.from.name !== l.to.name || l.path.length > 3) rows.push(makeWalkRow(l, lastRideIdx !== -1 && i > lastRideIdx));
+      } else {
+        const w = minsBetween(l.from.time, l.to.time);
+        if (w != null) midWalkMin += w;
+      }
+      continue;
+    }
+    if (prevRide) {
+      const gap = minsBetween(prevRide.to.time, l.from.time);
+      const xfer = document.createElement("div");
+      const tight = gap != null && gap <= 2;
+      xfer.className = "leg-xfer" + (tight ? " is-tight" : "");
+      let label = gap != null ? tr("{n} min umsteigen", { n: gap }) : tr("Umstieg");
+      if (tight) label += ` · ${tr("knapp")}`;
+      else if (midWalkMin > 0) label += ` · ${tr("{n} min zu Fuß", { n: midWalkMin })}`;
+      xfer.append(Object.assign(document.createElement("span"), { className: "leg-xfer-pill", textContent: label }));
+      if (l.from.name && prevRide.to.name && l.from.name !== prevRide.to.name) {
+        xfer.append(Object.assign(document.createElement("span"), { className: "leg-xfer-at", textContent: tr("zu {stop}", { stop: l.from.name }) }));
+      }
+      rows.push(xfer);
+      midWalkMin = 0;
+    }
+    const ride = document.createElement("div");
+    ride.className = "leg-ride";
+    ride.style.setProperty("--lc", l.colour || lineColour(l.line));
+    const top = document.createElement("div"); top.className = "leg-ride-top";
+    const dur = minsBetween(l.from.time, l.to.time);
+    top.append(
+      Object.assign(document.createElement("span"), { className: "leg-time", textContent: l.from.time }),
+      badge(l.line, l.colour),
+      Object.assign(document.createElement("span"), { className: "leg-to", textContent: l.from.name })
+    );
+    if (dur != null && dur > 0) top.append(Object.assign(document.createElement("span"), { className: "leg-dur", textContent: fmtLegDur(dur) }));
+    ride.append(top);
+    if (l.towards) {
+      ride.append(Object.assign(document.createElement("div"), { className: "leg-dir", textContent: tr("Richtung {to}", { to: l.towards }) }));
+    }
+    const end = document.createElement("div"); end.className = "leg-ride-end";
+    end.append(
+      Object.assign(document.createElement("span"), { className: "leg-time", textContent: l.to.time || "" }),
+      Object.assign(document.createElement("span"), { className: "leg-to", textContent: l.to.name })
+    );
+    ride.append(end);
+    rows.push(ride);
+    prevRide = l;
+  }
+  legs.replaceChildren(...rows);
   legs.hidden = false;
+  pulseIn(legs);
   // one column: the chosen connection's legs open right under it in the list, not as a second panel below the list
   const ridesForAlarm = t.legs.filter((l) => !l.walk && l.path.length > 1);
   if (ridesForAlarm.length) {
@@ -11268,13 +11381,19 @@ function showAddress(it) {
 let whenMode = "now";
 function syncWhen() {
   const show = tripMode === "oeffi" && !$("tripModes").querySelector('[data-mode="oeffi"]').hidden;
+  const wasHidden = $("tripWhen").hidden;
   $("tripWhen").hidden = !show;
   $("whenInput").hidden = whenMode === "now";
+  if (show) {
+    if (wasHidden) pulseIn($("tripWhen"));
+    requestAnimationFrame(() => syncSeg($("tripWhen").querySelector(".when-modes"), wasHidden));
+  }
 }
 for (const b of $("tripWhen").querySelectorAll("[data-when]")) b.addEventListener("click", () => {
   if (waypoint) tripBusy(true);   // (before the time field comes or goes: the sheet moves once, with the answer)
   whenMode = b.dataset.when;
   for (const x of $("tripWhen").querySelectorAll("[data-when]")) x.setAttribute("aria-pressed", String(x === b));
+  syncSeg($("tripWhen").querySelector(".when-modes"));
   if (whenMode !== "now" && !$("whenInput").value) {
     const d = new Date(nowMs() + 15 * 60000); d.setSeconds(0, 0);
     $("whenInput").value = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
