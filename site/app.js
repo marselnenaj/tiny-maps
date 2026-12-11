@@ -4426,6 +4426,13 @@ function liveAt() {
       // (the answers through the API and its memo: asked again only when older than the server keeps them)
       json: async (path, ttl) => { try { const r = await api(path, ttl, true); return r.ok ? await r.json() : null; } catch { return null; } },
       cardOff: () => { if (!$("card").hidden) closeCard(); },
+      hideWarn: () => {
+        try { localStorage.setItem("tv-warn", "off"); } catch {}
+        if ($("setWarn")) $("setWarn").checked = false;
+        syncLayersPop();
+        liveAt.m?.apply();
+        liveAtRoute(routeLine ? { line: routeLine, seconds: routeFacts?.seconds || 0 } : null);
+      },
       credit: (kind, val) => {
         if (kind === "warnWorld") {
           const a = $("warnWorldCredit");
@@ -12960,6 +12967,7 @@ async function previewVoice(id, btn) {
   $("setPegel").checked = gaugeOn();
   for (const [id, key] of [["setWarn", "tv-warn"], ["setPegel", "tv-pegel"]]) $(id).addEventListener("change", (e) => {
     try { localStorage.setItem(key, e.target.checked ? "on" : "off"); } catch {}
+    if (id === "setWarn") syncLayersPop();
     if (liveAt.m) { liveAt.m.apply(); if (id === "setWarn") liveAtRoute(routeLine ? { line: routeLine, seconds: routeFacts?.seconds || 0 } : null); }
     else maybeLiveAt();
   });
@@ -13576,6 +13584,7 @@ function syncLayersPop() {
   $("lpTerrain")?.setAttribute("aria-pressed", String(terrain3d || cur === "gelaende"));
   $("lpTraffic")?.setAttribute("aria-pressed", String(trafficOn()));
   if ($("lpTraffic")) $("lpTraffic").hidden = WORLD;
+  $("lpWarn")?.setAttribute("aria-pressed", String(warnOn()));
   $("lpVeh")?.setAttribute("aria-pressed", String(!!$("setVeh")?.checked));
   $("lpAir")?.setAttribute("aria-pressed", String(!!$("setAir")?.checked));
 }
@@ -13609,6 +13618,7 @@ $("lpTraffic")?.addEventListener("click", () => {
   refreshAsfinagMap();
   syncLayersPop();
 });
+$("lpWarn")?.addEventListener("click", () => { $("setWarn")?.click(); syncLayersPop(); });
 $("lpVeh")?.addEventListener("click", () => { $("setVeh")?.click(); syncLayersPop(); });
 $("lpAir")?.addEventListener("click", () => { $("setAir")?.click(); syncLayersPop(); });
 addEventListener("pointerdown", (e) => {

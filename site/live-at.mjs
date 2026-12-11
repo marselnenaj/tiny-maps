@@ -222,6 +222,12 @@ export function openWarn(p) {
   const srcs = [...new Set(list.map((w) => w.src))].map((k) => WARN_SRC[k] || WARN_SRC.at);
   const more = el("p", "at-links");
   for (const src of srcs) more.append(link(`${C.tr("Details")} (${src.name})`, src.details));
+  if (C.hideWarn) {
+    const off = el("button", "at-hide", C.tr("Warnungen ausblenden"));
+    off.type = "button";
+    off.addEventListener("click", () => C.hideWarn());
+    more.append(off);
+  }
   const credits = srcs.map((src) => {
     const c = el("p", "at-credit", src.credit);
     c.append(link(src.linkLabel, src.href));
