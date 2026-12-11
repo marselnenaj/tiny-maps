@@ -1658,7 +1658,8 @@ function clearWaypoint() {
   tripBusy(false);
   clearTransit();
   stopTransitAlarm();
-  $("tripLegs").hidden = true;
+  parkTripLegs();
+  if ($("tripLegs")) $("tripLegs").hidden = true;
   wpMarker.remove();
   setRoute(null);
   $("trip").hidden = true;
@@ -1860,9 +1861,14 @@ function drawAltLines() {
   })).filter(Boolean);
   src.setData({ type: "FeatureCollection", features });
 }
+function parkTripLegs() {
+  const legs = $("tripLegs"), box = $("tripOptions");
+  if (legs && box && legs.parentNode === box) box.after(legs);
+}
 function renderRouteAlts() {
   const box = $("tripOptions");
   if (!box) return;
+  parkTripLegs();
   drawAltLines();
   const hasRich = routeAlts.length > 1 || routeAlts.some((r) => r.elev || (r.tags && Object.keys(r.tags).length));
   if (!routeAlts.length || !hasRich) { box.hidden = true; return; }
@@ -2063,7 +2069,8 @@ async function updateRoute() {
   if (!origin()) { askStart(); return; }
   $("tripAsk").hidden = true;
   $("navGo").hidden = true;
-  if (tripMode === "oeffi") { $("tripAlong").hidden = true; $("tripGpx").hidden = true; map.getSource("route-alt")?.setData(empty); transitRoute(); return; }
+  if (tripMode === "oeffi") { carSeq++; $("tripAlong").hidden = true; $("tripGpx").hidden = true; map.getSource("route-alt")?.setData(empty); transitRoute(); return; }
+  transitSeq++;
   const seq = ++carSeq, wp = waypoint;
   const label = wpEl.querySelector(".wp-label");
   await graphReady().catch(() => {});
@@ -2086,7 +2093,8 @@ async function updateRoute() {
   // (the line about roadworks on the way comes with the route when it is quick: the sheet moves once, not twice)
   if (r) { await Promise.race([worksReady, new Promise((ok) => setTimeout(ok, 400))]); if (seq !== carSeq || waypoint !== wp) return; }
   // (the answer is in: an Öffi list and its legs from before go now, in the frame the new route stands)
-  $("tripLegs").hidden = true;
+  parkTripLegs();
+  if ($("tripLegs")) $("tripLegs").hidden = true;
   tripList = [];
   if (!r) { $("tripOptions").hidden = true; $("tripAlong").hidden = true; $("tripGpx").hidden = true; map.getSource("route-alt")?.setData(empty); label.textContent = tr("kein Weg"); $("tripDist").textContent = dayLimited() ? dayLimitShort() : tr("keine Route gefunden"); tripBusy(false); return; }
   $("navGo").hidden = !!startPick || !player.pos;
