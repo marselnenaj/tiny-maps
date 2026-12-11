@@ -240,8 +240,12 @@ def main():
         if not have["data/wien/bkm"]:
             h, n3 = re.subn(r'(<[a-z]+\b[^>]*\bid="rowBauten")', r"\1 hidden", h, count=1)
             assert n3 == 1, slug
-        # the apps serve local files and ignore query strings (Router.swift): drop per-deploy stamps from the bundled
-        # HTML pages so unchanged city/country/capital pages keep identical SHA-256 across deploys (~1 MB OTA instead of 109 MB!)
+        # the apps serve local files from flash in <1 ms and ignore query strings (Router.swift): keep app.css,
+        # sheet.css and boot.js as external links instead of 469 inlined copies (~172 KB each), and drop per-deploy
+        # stamps from the bundled HTML pages so CSS/JS deploys produce ~1 MB OTA deltas instead of 114 MB!
+        h, n_css = re.subn(r"<style>[\s\S]*?</style>", '<link rel="stylesheet" href="/app.css">\n<link rel="stylesheet" href="/sheet.css">', h, count=1)
+        h, n_boot = re.subn(r'<script type="module">[\s\S]*?</script>', '<script type="module" src="/boot.js"></script>', h, count=1)
+        assert n_css == 1 and n_boot == 1, f"{slug}: expected 1 inline style ({n_css}) and 1 inline boot script ({n_boot})"
         h = re.sub(r'(\.(?:js|mjs|css|json|svg|png|jpg|webp|ico|woff2))\?v=[0-9a-f]+\b', r"\1", h)
         h = re.sub(r'\bconst (V|DV) = "[0-9a-f]+";', r'const \1 = "app";', h)
         # the security policy as a meta tag, first in the head, made after every other change to the page
