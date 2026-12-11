@@ -678,33 +678,10 @@ try {
     // keep tile requests streaming during aggressive zooms instead of aborting in-flight tiles
     cancelPendingTileRequestsWhileZooming: false,
   });
-  // Snappy Google-Maps-like wheel & trackpad zoom: MapLibre's built-in ScrollZoomHandler adds a 40 ms delay on the first
-  // notch and squashes fast wheel spins through a sigmoid capped at +1 zoom. Keep native scrollZoom for trackpads and
-  // pinch, and give discrete mouse wheels instant, linearly accumulating cubic ease-out zooming around the pointer.
-  map.scrollZoom.setWheelZoomRate(1 / 120);
-  map.scrollZoom.setZoomRate(1 / 55);
-  {
-    let targetZ = null, aroundPt = null, resetT = 0;
-    const isDiscreteWheel = (e) => !e.ctrlKey && !e.metaKey && (e.deltaMode !== 0 || (Math.abs(e.deltaY) >= 50 && Math.abs(e.deltaY) % 10 === 0));
-    map.getCanvasContainer().addEventListener("wheel", (e) => {
-      if (!e.deltaY || !map.scrollZoom.isEnabled() || !isDiscreteWheel(e)) return;
-      if (riding && riding.side) return;
-      if (orbiting) setOrbit(false);
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      const raw = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
-      const notches = Math.max(-3, Math.min(3, -raw / 100));
-      const base = targetZ != null ? targetZ : map.getZoom();
-      const step = (e.shiftKey ? 0.25 : 0.72) * notches;
-      targetZ = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), base + step));
-      const rect = map.getCanvas().getBoundingClientRect();
-      const centerOnly = !!map.scrollZoom._aroundCenter;
-      aroundPt = centerOnly ? map.getCenter() : map.unproject([e.clientX - rect.left, e.clientY - rect.top]);
-      clearTimeout(resetT);
-      resetT = setTimeout(() => { targetZ = null; }, 220);
-      map.easeTo({ zoom: targetZ, around: aroundPt, duration: reduceMotion ? 0 : 150, easing: (t) => 1 - (1 - t) ** 3 });
-    }, { capture: true, passive: false });
-  }
+  // Responsive, smooth wheel & trackpad zoom using MapLibre's native ScrollZoomHandler:
+  // keeps cursor anchor pixel-locked with zero lateral drift in 3D pitch/globe/terrain and C1-continuous easing.
+  map.scrollZoom.setWheelZoomRate(1 / 160);
+  map.scrollZoom.setZoomRate(1 / 75);
 } catch (err) {
   showNotice(tr("Dein Browser kann die Karte nicht zeichnen (WebGL fehlt)."));
   throw err;
@@ -1350,8 +1327,9 @@ function buildLegend() {
   renderFavList();
   const cityLinks = () => {
     const h = document.createElement("li"); h.className = "group"; h.textContent = tr(TILE_MODE ? "Städte mit allen Details" : "Andere Städte");
-    const ORDER = ["welt", "oesterreich", "wien", "graz", "linz", "salzburg", "innsbruck", "klagenfurt", "villach", "wels", "stpoelten", "bregenz", "eisenstadt"];
-    const items = Object.values(CITIES).filter((c) => c.slug !== CITY.slug).sort((a, b) => ORDER.indexOf(a.slug) - ORDER.indexOf(b.slug)).map((c) => {
+    const cityRank = (c) => c.mode === "world" ? 0 : c.mode === "tiles" ? 1 : 2;
+    const cityLabel = (c) => c.mode === "tiles" ? tr("Ganz Österreich") : c.mode === "world" ? tr("Ganze Welt") : placeName(c.name);
+    const items = Object.values(CITIES).filter((c) => c.slug !== CITY.slug).sort((a, b) => cityRank(a) - cityRank(b) || cityLabel(a).localeCompare(cityLabel(b), LOCALE, { sensitivity: "base" })).map((c) => {
       const li = document.createElement("li"), a = document.createElement("a");
       a.className = "kind city-link"; a.href = cityUrl(c);
       // (the link stays a real link for search engines; on Austria's pages a click flies there instead of loading a
@@ -1363,7 +1341,7 @@ function buildLegend() {
         else enterCity(c);
       });
       const dot = document.createElement("span"); dot.className = "dot";
-      const t = document.createElement("span"); t.className = "label"; t.textContent = c.mode === "tiles" ? tr("Ganz Österreich") : c.mode === "world" ? tr("Ganze Welt") : c.name;
+      const t = document.createElement("span"); t.className = "label"; t.textContent = cityLabel(c);
       a.append(dot, t); li.append(a); return li;
     });
     list.append(h, ...items);
@@ -1378,7 +1356,7 @@ function buildLegend() {
       return "Öffis in Europa";
     };
     for (const region of ["Öffis in Europa", "Öffis in Amerika", "Öffis in Asien"]) {
-      const part = live.filter((e) => regionOf(e) === region);
+      const part = live.filter((e) => regionOf(e) === region).sort(([, a], [, b]) => placeName(a.name).localeCompare(placeName(b.name), LOCALE, { sensitivity: "base" }));
       if (!part.length) continue;
       const lh = document.createElement("li"); lh.className = "group is-live"; lh.textContent = tr(region);
       list.append(lh, ...part.map(([slug, f]) => {
@@ -13278,10 +13256,6 @@ function announce(next, after) {
 
 
 // (zoom-out tiles are part of the background loader below)
-
-// a softer wheel: smaller steps, eased, so zooming glides instead of jumping
-map.scrollZoom.setWheelZoomRate(1 / 520);
-map.scrollZoom.setZoomRate(1 / 140);
 
 /* ---------- quiet background caching of Austria while the page is in use ----------
    Only when the map rests and the tab is visible, two small requests at a time, low priority, nearest first:
