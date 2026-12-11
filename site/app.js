@@ -13566,19 +13566,18 @@ for (const r of document.querySelectorAll('input[name="look"]')) {
 let terrain3d = localStorage.getItem("tv-3d-terrain") === "on";
 async function applyTerrain3d() {
   const cur = lookChosen();
-  const on = terrain3d || cur === "gelaende" || cur === "aufbau";
   const shade = cur === "aufbau";
-  if (!on && !shade && !terrainMod) return;
+  if (!terrain3d && !shade && !terrainMod) return;
   const m = await loadTerrainMod();
   if (!m) return;
-  m.set3dTerrain(map, on, (s) => miniCredits(s), { shade });
-  if ($("demCredit")) $("demCredit").hidden = !(on || cur === "real");
-  if ($("miniCreditDem")) $("miniCreditDem").hidden = !on;
+  m.set3dTerrain(map, terrain3d, (s) => miniCredits(s), { shade });
+  if ($("demCredit")) $("demCredit").hidden = !(terrain3d || cur === "real" || cur === "gelaende" || shade);
+  if ($("miniCreditDem")) $("miniCreditDem").hidden = !(terrain3d || shade);
 }
 function syncLayersPop() {
   const cur = lookChosen();
   for (const b of document.querySelectorAll("#lpLooks .lp-lk")) b.setAttribute("aria-pressed", String(b.dataset.look === cur));
-  $("lpTerrain")?.setAttribute("aria-pressed", String(terrain3d || cur === "gelaende" || cur === "aufbau"));
+  $("lpTerrain")?.setAttribute("aria-pressed", String(terrain3d));
   $("lpTraffic")?.setAttribute("aria-pressed", String(trafficOn()));
   if ($("lpTraffic")) $("lpTraffic").hidden = WORLD;
   $("lpWarn")?.setAttribute("aria-pressed", String(warnOn()));
@@ -13624,6 +13623,7 @@ addEventListener("pointerdown", (e) => {
 }, true);
 addEventListener("keydown", (e) => { if (e.key === "Escape" && $("layersPop") && !$("layersPop").hidden) toggleLayersPop(false); });
 map.on("load", () => { if (terrain3d || lookChosen() === "aufbau") applyTerrain3d(); syncLayersPop(); });
+map.on("zoomend", () => { if (terrain3d) applyTerrain3d(); });
 applyLook();
 lookNotes();
 /* ---------- Entdeckt (site/explored.mjs, docs/explored.md, Bogen page "Entdeckt"): the places you have been, as fog

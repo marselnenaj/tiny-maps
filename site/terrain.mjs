@@ -1,6 +1,11 @@
-// Terrain look (topographic color-relief + hillshade + 3D mountains) and standalone 3D-Berge / Aufbau relief,
+// Terrain look (topographic color-relief + hillshade) and opt-in 3D-Berge / Aufbau relief,
 // using AWS/Mapzen open Terrarium elevation tiles (already permitted by CSP).
+// Note: custom 3D WebGL layers (vehicles, trains, landmarks) and markers sit at z=0, so true DEM mesh
+// extrusion (map.setTerrain) is only ever enabled when the user explicitly toggles 3D-Berge AND zoomed
+// below city street level (zoom < 12.5); above that, hillshade/color-relief keeps mountains crisp without
+// burying 3D trams/buses or causing marker parallax when tilting.
 export const DEM_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+const TERRAIN_MAX_Z = 12.5;
 
 function ensureDemSource(map) {
   if (!map.getSource("topo-dem")) {
@@ -18,10 +23,10 @@ const beforeWater = (map) => ["wasser", "fluss", "weg", "gasse", "strasse", "rou
 
 export function set3dTerrain(map, on, onSources, { shade = false } = {}) {
   try {
-    if (on) {
+    const activeMesh = on && map.getZoom() < TERRAIN_MAX_Z;
+    if (activeMesh) {
       ensureDemSource(map);
-      map.setTerrain({ source: "topo-dem", exaggeration: 1.35 });
-      onSources?.({ dem: true });
+      if (map.getTerrain()?.source !== "topo-dem") map.setTerrain({ source: "topo-dem", exaggeration: 1.35 });
     } else if (map.getTerrain()?.source === "topo-dem") {
       map.setTerrain(null);
     }
@@ -47,12 +52,13 @@ export function set3dTerrain(map, on, onSources, { shade = false } = {}) {
     } else if (map.getLayer("aufbau-hillshade")) {
       map.setLayoutProperty("aufbau-hillshade", "visibility", "none");
     }
+    if (activeMesh || shade) onSources?.({ dem: true });
   } catch (err) {
     console.warn("3d terrain", err);
   }
 }
 
-// Topographic Terrain look: native MapLibre 6.21 color-relief + hillshade + 3D mountains
+// Topographic Terrain look: native MapLibre 6.21 color-relief + crisp hillshade (keeps z=0 vehicles & markers exact)
 export function startGelaende(map, { onSources } = {}) {
   const state = { on: false, added: false };
   const LAYER_IDS = ["topo-relief", "topo-hillshade"];
@@ -92,7 +98,7 @@ export function startGelaende(map, { onSources } = {}) {
         layout: { visibility: "none" },
         paint: {
           "hillshade-method": "standard",
-          "hillshade-exaggeration": 0.62,
+          "hillshade-exaggeration": 0.68,
           "hillshade-illumination-direction": 315,
           "hillshade-shadow-color": "#1E2D3D",
           "hillshade-highlight-color": "#FFFDF4",
@@ -110,14 +116,6 @@ export function startGelaende(map, { onSources } = {}) {
     for (const id of LAYER_IDS) {
       if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
     }
-    try {
-      if (on) {
-        ensureDemSource(map);
-        map.setTerrain({ source: "topo-dem", exaggeration: 1.35 });
-      } else if (map.getTerrain()?.source === "topo-dem") {
-        map.setTerrain(null);
-      }
-    } catch (e) { console.warn("terrain", e); }
     onSources?.(on ? { dem: true, at: false, wien: false, s2: false, bm: false } : {});
   }
 
