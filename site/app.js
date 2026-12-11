@@ -1928,14 +1928,16 @@ function renderAlongBar(r) {
   if (!wrap || !chips || !res) return;
   if (!r?.line?.length || tripMode === "oeffi" || nav.on || !FEATS.length) { wrap.hidden = true; res.hidden = true; return; }
   const kinds = tripMode === "auto"
-    ? [["laden", "E-Laden"], ["tanke", "Tanken"], ["supermarkt", "Supermarkt"], ["cafe", "Kaffee"], ["wc", "WC"]]
+    ? [["laden", "E-Laden"], ["tanke", "Tanken"], ["rast", "Rastanlage"], ["supermarkt", "Supermarkt"], ["cafe", "Kaffee"], ["wc", "WC"]]
     : [["cafe", "Kaffee"], ["supermarkt", "Supermarkt"], ["baeckerei", "Bäckerei"], ["trinkbrunnen", "Wasser"], ["wc", "WC"]];
-  const avail = kinds.filter(([k]) => CATS.some((c) => c.key === k));
+  const avail = kinds.filter(([k]) => k === "rast" ? (!WORLD && asfinagCache.rast.length > 0) : CATS.some((c) => c.key === k));
   if (!avail.length) { wrap.hidden = true; return; }
   wrap.hidden = false;
   const showResults = () => {
     if (!alongKind) { res.hidden = true; res.replaceChildren(); return; }
-    const hits = stopsAlongLine(r.line, r.seconds, r.profile || navProfile(), alongKind, 0);
+    const hits = alongKind === "rast"
+      ? rastAlongLine(r.line)
+      : stopsAlongLine(r.line, r.seconds, r.profile || navProfile(), alongKind, 0);
     res.hidden = false;
     if (!hits.length) {
       res.replaceChildren(Object.assign(document.createElement("div"), { className: "along-row", textContent: tr("Nichts direkt an dieser Route gefunden.") }));
@@ -4102,6 +4104,27 @@ async function showBikes(place) {
 // a car route through Austria: Vienna roadworks (Stadt Wien OGD) + Austria-wide motorway jams, closures and roadworks
 // (ASFINAG DATEX II, CC BY 4.0) as markers on the map and a summary line in the planner
 let worksMarks = [], worksSeq = 0, asfinagMarks = [];
+const asfinagCache = { rast: [], maut: [] };
+function rastAlongLine(line) {
+  if (!line || line.length < 2 || !asfinagCache.rast.length) return [];
+  const cum = [0];
+  for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + dist(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]));
+  const reach = 750, out = [];
+  for (const [name, road, lon, lat] of asfinagCache.rast) {
+    let off = Infinity, at = 0;
+    for (let i = 0; i < line.length - 1; i++) {
+      const ax = (line[i][0] - lon) * KX, ay = (line[i][1] - lat) * KY;
+      const dx = (line[i + 1][0] - line[i][0]) * KX, dy = (line[i + 1][1] - line[i][1]) * KY, len2 = dx * dx + dy * dy;
+      const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
+      const d = Math.hypot(ax + dx * t, ay + dy * t);
+      if (d < off) { off = d; at = cum[i] + (cum[i + 1] - cum[i]) * t; }
+    }
+    if (off > reach || at < 400) continue;
+    out.push({ name: road ? `${name} (${road})` : name, pos: [lon, lat], off, ahead: at, min: Math.max(1, Math.round((2 * off * 1.2) / 10 / 60 + 1)) });
+  }
+  out.sort((a, b) => a.ahead - b.ahead);
+  return out.slice(0, 4);
+}
 const inAustriaPt = (p) => p && p[0] > 9.4 && p[0] < 17.3 && p[1] > 46.3 && p[1] < 49.1;
 const ASFINAG_LABEL = { unfall: "Unfall", stau: "Stau", sperre: "Sperre", baustelle: "Baustelle", wetter: "Verkehr", info: "Verkehr" };
 function worksMarkerEl(title, alert, onClick) {
@@ -4120,6 +4143,8 @@ async function refreshAsfinagMap() {
   const c = map.getCenter();
   if (!inAustriaPt([c.lng, c.lat])) return;
   const data = await liveJson("verkehr", 180000).catch(() => null);
+  if (Array.isArray(data?.rast)) asfinagCache.rast = data.rast;
+  if (Array.isArray(data?.maut)) asfinagCache.maut = data.maut;
   const items = Array.isArray(data?.items) ? data.items : [];
   for (const m of asfinagMarks) m.remove();
   asfinagMarks = [];
@@ -4149,6 +4174,8 @@ async function showRoadworks(line) {
     liveJson("verkehr", 180000).catch(() => null),
   ]);
   if (seq !== worksSeq) return;
+  if (Array.isArray(asfinagData?.rast)) asfinagCache.rast = asfinagData.rast;
+  if (Array.isArray(asfinagData?.maut)) asfinagCache.maut = asfinagData.maut;
   // sample the route every 30 m for Vienna roadworks (25 m radius) and every 120 m for ASFINAG motorways (250 m radius)
   const pts = [], ptsWide = [];
   for (let i = 1; i < line.length; i++) {
@@ -4161,9 +4188,10 @@ async function showRoadworks(line) {
     for (let k = 0; k < nw; k++) ptsWide.push([a[0] + (b[0] - a[0]) * k / nw, a[1] + (b[1] - a[1]) * k / nw]);
   }
   const nearWien = (c) => pts.some((p) => Math.abs(p[1] - c[1]) < 0.0004 && dist(p[0], p[1], c[0], c[1]) < 25);
-  const nearHwy = (c) => ptsWide.some((p) => Math.abs(p[1] - c[1]) < 0.003 && dist(p[0], p[1], c[0], c[1]) < 250);
+  const nearHwy = (c, r = 250) => ptsWide.some((p) => Math.abs(p[1] - c[1]) < 0.006 && dist(p[0], p[1], c[0], c[1]) < r);
   const wienHits = Array.isArray(wienList) ? wienList.filter((w) => w.at.some(nearWien)) : [];
-  const asfinagHits = (Array.isArray(asfinagData?.items) ? asfinagData.items : []).filter((it) => it.at && nearHwy(it.at));
+  const asfinagHits = (Array.isArray(asfinagData?.items) ? asfinagData.items : []).filter((it) => it.at && nearHwy(it.at, 250));
+  const tollHits = asfinagCache.maut.filter(([, lon, lat]) => nearHwy([lon, lat], 650));
 
   for (const w of wienHits) {
     const el = worksMarkerEl(w.where, false, () => flash([w.what, w.where, w.text].filter(Boolean).join(": ")));
@@ -4179,7 +4207,7 @@ async function showRoadworks(line) {
     worksMarks.push(mk);
   }
   syncAsfinagCredit();
-  if (wienHits.length || asfinagHits.length) {
+  if (wienHits.length || asfinagHits.length || tollHits.length) {
     const parts = [];
     const severe = asfinagHits.filter((x) => x.kind === "unfall" || x.kind === "stau" || x.kind === "sperre");
     const roads = [...new Set(asfinagHits.map((x) => x.road).filter(Boolean))].slice(0, 3);
@@ -4188,14 +4216,21 @@ async function showRoadworks(line) {
     const worksCount = wienHits.length + (asfinagHits.length - severe.length);
     if (worksCount) parts.push(`${worksCount} ${tr("Baustelle")}`);
     if (delayMin > 0) parts.push(`+${delayMin} min`);
+    if (tollHits.length) {
+      const eur = tollHits.reduce((s, x) => s + x[3], 0);
+      const tRoads = [...new Set(tollHits.map((x) => x[0]).filter(Boolean))].join("/");
+      parts.push(`${tr("Streckenmaut")}${tRoads ? " " + tRoads : ""}: ${eur.toFixed(2).replace(".", ",")} €`);
+      if ($("asfinagCredit")) $("asfinagCredit").hidden = false;
+    }
     const suffix = roads.length ? ` (${roads.join(", ")})` : "";
     const p = Object.assign(document.createElement("span"), {
       id: "tripWorks",
       className: "trip-works" + (severe.length ? " is-alert" : ""),
-      textContent: severe.length ? tr("Verkehr auf dem Weg: {list}", { list: parts.join(", ") + suffix }) : tr("Baustellen auf dem Weg: {n}", { n: worksCount }) + suffix,
+      textContent: severe.length || tollHits.length ? tr("Verkehr auf dem Weg: {list}", { list: parts.join(" · ") + suffix }) : tr("Baustellen auf dem Weg: {n}", { n: worksCount }) + suffix,
     });
     $("tripDist").after(p);
   }
+  if (routeAlts[routeAltSel] && tripMode === "auto") renderAlongBar(routeAlts[routeAltSel]);
 }
 
 /* ---------- a new version while the map is open (a home-screen app may stay open for days): it is never reloaded

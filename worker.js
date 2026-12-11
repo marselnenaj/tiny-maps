@@ -1247,6 +1247,8 @@ const ASFINAG_FEEDS = [
   "https://content.asfinag.at/services/resource/f101f7042969413d8efcb39e52818859/compress", // SRTI unplanned & safety events
   "https://content.asfinag.at/services/resource/009db9ad694a4b0bb7163339ef7e55da/compress", // planned motorway roadworks & lane closures
 ];
+const ASFINAG_RAST_URL = "https://content.asfinag.at/services/resource/e087923a1aeb406f865f892e644be076/compress";
+const ASFINAG_MAUT_URL = "https://content.asfinag.at/services/resource/67fe82b0219a45e9a5272b68c471063b/compress";
 const XML_UNESC = (s) => s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).trim();
 const KIND_PRIO = { unfall: 5, stau: 4, sperre: 3, baustelle: 2, wetter: 1, info: 0 };
 function datexKind(typeName, text) {
@@ -1314,10 +1316,69 @@ async function fetchAsfinagGz(u) {
     return await res.text();
   } catch { return ""; }
 }
+function parseAsfinagRast(xml) {
+  const out = [];
+  const re = /<ns0:parkingRecord\b[^>]*>([\s\S]*?)<\/ns0:parkingRecord>/g;
+  const tag = (s, name) => { const m = s.match(new RegExp(`<ns0:${name}[^>]*>([^<]+)</ns0:${name}>`)); return m ? XML_UNESC(m[1]) : ""; };
+  let m;
+  while ((m = re.exec(xml))) {
+    const b = m[1];
+    const nameBlock = b.match(/<ns0:parkingName>([\s\S]*?)<\/ns0:parkingName>/)?.[1] || "";
+    const name = nameBlock.match(/<ns0:value[^>]*>([\s\S]*?)<\/ns0:value>/)?.[1];
+    const loc = b.match(/<ns0:locationForDisplay>([\s\S]*?)<\/ns0:locationForDisplay>/)?.[1] || "";
+    const lat = Number(tag(loc, "latitude")), lon = Number(tag(loc, "longitude"));
+    if (!name || !Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    const road = tag(b, "roadNumber").split(".")[0].replace(/^([AS])0+(\d)/, "$1$2");
+    out.push([XML_UNESC(name), road, +lon.toFixed(5), +lat.toFixed(5)]);
+  }
+  return out;
+}
+function parseAsfinagMaut(xml) {
+  const out = [], seen = [];
+  const re = /<trafficRegulationOrder\b[^>]*\bid="(TR_S_[^"]+)"[^>]*>([\s\S]*?)<\/trafficRegulationOrder>/g;
+  let m;
+  while ((m = re.exec(xml))) {
+    const b = m[2];
+    const loc = b.match(/<ns1:coordinatesForDisplay>([\s\S]*?)<\/ns1:coordinatesForDisplay>/)?.[1] || "";
+    const lat = Number(loc.match(/<ns1:latitude>([^<]+)<\/ns1:latitude>/)?.[1]);
+    const lon = Number(loc.match(/<ns1:longitude>([^<]+)<\/ns1:longitude>/)?.[1]);
+    const amt = Number(b.match(/<amountDue>([^<]+)<\/amountDue>/)?.[1]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || !(amt > 0)) continue;
+    const roadRaw = (b.match(/<ns1:roadNumber>([^<]+)<\/ns1:roadNumber>/)?.[1] || "").split(".")[0];
+    const road = roadRaw.replace(/^([AS])0+(\d)/, "$1$2");
+    // keep the main full-section Streckenmaut gates (avoid overlapping sub-segment duplicates within 2 km)
+    const hit = seen.find((x) => Math.hypot((x[1] - lon) * 74, (x[2] - lat) * 111) < 2.2);
+    if (hit) {
+      if (amt > hit[3]) { hit[3] = amt; if (road && !hit[0]) hit[0] = road; }
+      continue;
+    }
+    const row = [road, +lon.toFixed(5), +lat.toFixed(5), +amt.toFixed(2)];
+    seen.push(row);
+    out.push(row);
+  }
+  return out.filter((x) => x[0] && x[3] >= 7); // the 6 main Streckenmaut toll plazas (Bosruck 7, Karawanken 9, Gleinalm 12, Brenner 12.50, Arlberg 13, Tauern 15)
+}
+async function asfinagStatic(ctx) {
+  const key = new Request("https://cache.local/asfinag-static1");
+  const hit = await caches.default.match(key);
+  if (hit) return hit.json().catch(() => ({ rast: [], maut: [] }));
+  const [rastXml, mautXml] = await Promise.all([
+    fetchAsfinagGz(ASFINAG_RAST_URL).catch(() => ""),
+    fetchAsfinagGz(ASFINAG_MAUT_URL).catch(() => ""),
+  ]);
+  const data = { rast: rastXml ? parseAsfinagRast(rastXml) : [], maut: mautXml ? parseAsfinagMaut(mautXml) : [] };
+  if (data.rast.length || data.maut.length) {
+    ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=43200" } })));
+  }
+  return data;
+}
 function asfinagTraffic(ctx) {
   return cachedJson("verkehr", 180, async () => {
     const nowMs = Date.now();
-    const xmls = await Promise.all(ASFINAG_FEEDS.map((u) => fetchAsfinagGz(u).catch(() => "")));
+    const [xmls, stat] = await Promise.all([
+      Promise.all(ASFINAG_FEEDS.map((u) => fetchAsfinagGz(u).catch(() => ""))),
+      asfinagStatic(ctx).catch(() => ({ rast: [], maut: [] })),
+    ]);
     const byId = new Map();
     for (const xml of xmls) {
       if (!xml) continue;
@@ -1327,7 +1388,7 @@ function asfinagTraffic(ctx) {
       }
     }
     const items = [...byId.values()].sort((a, b) => KIND_PRIO[b.kind] - KIND_PRIO[a.kind]);
-    return { t: Math.round(nowMs / 1000), items };
+    return { t: Math.round(nowMs / 1000), items, rast: stat.rast || [], maut: stat.maut || [] };
   }, ctx);
 }
 
