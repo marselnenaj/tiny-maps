@@ -1487,27 +1487,45 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     // (near the ground on the ground: a barometric height of a few metres over the runway (25 ft steps, a transponder
     // saying "in the air" on its take-off roll) lifted the ribbon over the wing. And it ends behind the tail, not under
     // the main gear in the middle of the model: from the side or from behind it came out of the fuselage)
+    const wrapLon = (d) => (d > 180 ? d - 360 : d < -180 ? d + 360 : d);
     for (let cut = (p.spec?.L || 30) * 0.6; pts.length > 1 && cut > 0;) {
       const a = pts[pts.length - 2], b = pts[pts.length - 1];
-      const len = Math.hypot((b.lon - a.lon) * 111320 * Math.cos(b.lat * R), (b.lat - a.lat) * 111320);
+      const dl = wrapLon(b.lon - a.lon);
+      const len = Math.hypot(dl * 111320 * Math.cos(b.lat * R), (b.lat - a.lat) * 111320);
       if (len <= cut) { pts.pop(); cut -= len; continue; }
       const k = 1 - cut / len;
-      pts[pts.length - 1] = { lat: a.lat + (b.lat - a.lat) * k, lon: a.lon + (b.lon - a.lon) * k, h: a.h + (b.h - a.h) * k };
+      pts[pts.length - 1] = { lat: a.lat + (b.lat - a.lat) * k, lon: a.lon + dl * k, h: a.h + (b.h - a.h) * k };
       cut = 0;
     }
-    const seg =(a, b, w, alpha, dash, along) => {
-      const e = (b.lon - a.lon) * 111320 * Math.cos(a.lat * R), nn = (b.lat - a.lat) * 111320, len = Math.hypot(e, nn);
+    const seg = (a, b, w, alpha, dash, along) => {
+      const e = wrapLon(b.lon - a.lon) * 111320 * Math.cos(a.lat * R), nn = (b.lat - a.lat) * 111320, len = Math.hypot(e, nn);
       if (len < 0.5) return 0;
       pieces.push({ lat: a.lat, lon: a.lon, h: a.h, h2: b.h, e: e / len, n: nn / len, len, w, col, a: alpha, dash, at: along });
       return len;
     };
-    // (a place close to the one before is left out, at today's scale: no more than a piece every 3 px)
+    // (a place close to the one before is left out, at today's scale: no more than a piece every 3 px;
+    // a long jump — e.g. an ADS-B gap across the Atlantic or Pacific — is subdivided along the great circle
+    // into <= 60 km pieces so it hugs the 3D globe instead of shooting off on a straight tangent rod)
     let last = pts[0], along = 0, every = 0;
     const minM = routeMpp * 3, dropEvery = Math.max(6, Math.round(pts.length / 14));
     for (let i = 1; i < pts.length; i++) {
       const q = pts[i];
-      if (i < pts.length - 1 && Math.hypot((q.lon - last.lon) * 111320 * Math.cos(q.lat * R), (q.lat - last.lat) * 111320) < minM) continue;
-      along += seg(last, q, 4, 0.92 * (p.alpha ?? 1), false, along);
+      const d = gcDist(last, q);
+      if (i < pts.length - 1 && d < minM) continue;
+      if (d > 60000) {
+        const gap = d > 150000;
+        const n = Math.min(120, Math.max(2, Math.ceil(d / 60000)));
+        let prev = last, gapAt = 0;
+        for (let k = 1; k <= n; k++) {
+          const f = k / n, pt = k === n ? [q.lat, q.lon] : gcAt(last, q, f, d);
+          const next = { lat: pt[0], lon: pt[1], h: last.h + (q.h - last.h) * f };
+          const stepLen = seg(prev, next, gap ? 2.5 : 4, (gap ? 0.68 : 0.92) * (p.alpha ?? 1), gap, gap ? gapAt : along);
+          if (gap) gapAt += stepLen; else along += stepLen;
+          prev = next;
+        }
+      } else {
+        along += seg(last, q, 4, 0.92 * (p.alpha ?? 1), false, along);
+      }
       if (++every % dropEvery === 0 && q.h > 30) drops.push({ lat: q.lat, lon: q.lon, h: q.h, col });
       last = q;
     }
