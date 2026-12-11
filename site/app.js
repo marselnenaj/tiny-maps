@@ -678,6 +678,33 @@ try {
     // keep tile requests streaming during aggressive zooms instead of aborting in-flight tiles
     cancelPendingTileRequestsWhileZooming: false,
   });
+  // Snappy Google-Maps-like wheel & trackpad zoom: MapLibre's built-in ScrollZoomHandler adds a 40 ms delay on the first
+  // notch and squashes fast wheel spins through a sigmoid capped at +1 zoom. Keep native scrollZoom for trackpads and
+  // pinch, and give discrete mouse wheels instant, linearly accumulating cubic ease-out zooming around the pointer.
+  map.scrollZoom.setWheelZoomRate(1 / 120);
+  map.scrollZoom.setZoomRate(1 / 55);
+  {
+    let targetZ = null, aroundPt = null, resetT = 0;
+    const isDiscreteWheel = (e) => !e.ctrlKey && !e.metaKey && (e.deltaMode !== 0 || (Math.abs(e.deltaY) >= 50 && Math.abs(e.deltaY) % 10 === 0));
+    map.getCanvasContainer().addEventListener("wheel", (e) => {
+      if (!e.deltaY || !map.scrollZoom.isEnabled() || !isDiscreteWheel(e)) return;
+      if (riding && riding.side) return;
+      if (orbiting) setOrbit(false);
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const raw = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
+      const notches = Math.max(-3, Math.min(3, -raw / 100));
+      const base = targetZ != null ? targetZ : map.getZoom();
+      const step = (e.shiftKey ? 0.25 : 0.72) * notches;
+      targetZ = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), base + step));
+      const rect = map.getCanvas().getBoundingClientRect();
+      const centerOnly = !!map.scrollZoom._aroundCenter;
+      aroundPt = centerOnly ? map.getCenter() : map.unproject([e.clientX - rect.left, e.clientY - rect.top]);
+      clearTimeout(resetT);
+      resetT = setTimeout(() => { targetZ = null; }, 220);
+      map.easeTo({ zoom: targetZ, around: aroundPt, duration: reduceMotion ? 0 : 150, easing: (t) => 1 - (1 - t) ** 3 });
+    }, { capture: true, passive: false });
+  }
 } catch (err) {
   showNotice(tr("Dein Browser kann die Karte nicht zeichnen (WebGL fehlt)."));
   throw err;
@@ -3045,9 +3072,16 @@ function syncRadar() {
   if (waypoint) { radarWp.hidden = false; radarWp.style.transform = mark(radarWp, waypoint.pos, 10); }
   else radarWp.hidden = true;
 }
-// the radar is a second map: it follows every frame the map draws while it moves (at most once a frame), and exactly at the end
-let radarRaf = 0;
-map.on("move", () => { if (introMoving || radarRaf) return; radarRaf = requestAnimationFrame(() => { radarRaf = 0; syncRadar(); }); });
+// the radar is a second map: throttle it slightly while zooming/panning (~15 fps) so the main map stays locked at 60 fps,
+// and snap it cleanly on moveend
+let radarRaf = 0, radarT = 0;
+map.on("move", () => {
+  if (introMoving || radarRaf) return;
+  const now = performance.now();
+  if (now - radarT < 65) return;
+  radarT = now;
+  radarRaf = requestAnimationFrame(() => { radarRaf = 0; syncRadar(); });
+});
 map.on("moveend", syncRadar);
 syncRadar();
 
@@ -4138,8 +4172,14 @@ function syncAsfinagCredit() {
   const el = $("asfinagCredit");
   if (el) el.hidden = !(asfinagMarks.length || worksMarks.some((m) => m._asfinag));
 }
+const trafficOn = () => localStorage.getItem("tv-traffic") !== "off";
 async function refreshAsfinagMap() {
-  if (WORLD || nav.on || document.hidden) return;
+  if (WORLD || nav.on || document.hidden || !trafficOn()) {
+    for (const m of asfinagMarks) m.remove();
+    asfinagMarks = [];
+    syncAsfinagCredit();
+    return;
+  }
   const c = map.getCenter();
   if (!inAustriaPt([c.lng, c.lat])) return;
   const data = await liveJson("verkehr", 180000).catch(() => null);
@@ -9567,7 +9607,8 @@ async function realWalks(trip, seq) {
     if (dist(l.from.pos[0], l.from.pos[1], l.to.pos[0], l.to.pos[1]) < 40) { l.pending = false; continue; }
     const r = await osrmRoute(l.from.pos, l.to.pos, "foot").catch(() => null);
     if (seq !== transitSeq) return;
-    if (r) { l.path = [l.from.pos, ...r.line, l.to.pos]; l.pending = false; drawTrip(trip); }
+    const rl = (r?.primary || r)?.line;
+    if (rl) { l.path = [l.from.pos, ...rl, l.to.pos]; l.pending = false; drawTrip(trip); }
   }
 }
 
@@ -9634,7 +9675,9 @@ function savedList() {
   try {
     const l = JSON.parse(localStorage.getItem("tv-saved") || "[]");
     return Array.isArray(l) ? l.filter((x) => x && Object.hasOwn(SAVE_KINDS, x.kind) && Array.isArray(x.pos) && x.pos.length === 2 && x.pos.every(Number.isFinite))
-      .map((x) => ({ kind: x.kind, name: typeof x.name === "string" ? x.name.slice(0, 120) : "", pos: x.pos, ...(typeof x.k === "string" ? { k: x.k } : {}) })).slice(0, SAVE_MAX) : [];
+      .map((x) => ({ kind: x.kind, name: typeof x.name === "string" ? x.name.slice(0, 120) : "", pos: x.pos,
+        ...(typeof x.k === "string" ? { k: x.k } : {}),
+        ...(typeof x.folder === "string" && x.folder.trim() ? { folder: x.folder.trim().slice(0, 32) } : {}) })).slice(0, SAVE_MAX) : [];
   } catch { return []; }
 }
 function savedWrite(l) {
@@ -9901,7 +9944,43 @@ function setupStreetNames() {
 /* ---------- the saved places in the legend: "Favoriten" under "Alle", with their number; open, it lists them (home
    and work first, then the nearest), a tap flies there and opens the card. Under the list one button to take them
    along or keep them safe (the sheet after this part) ---------- */
-let favListOpen = false;
+let favListOpen = false, favFolder = "";
+function favFoldersOf(l) {
+  const saved = (() => { try { const a = JSON.parse(localStorage.getItem("tv-fav-folders") || "[]"); return Array.isArray(a) ? a.filter((s) => typeof s === "string" && s.trim()) : []; } catch { return []; } })();
+  return [...new Set([...saved, ...l.map((x) => x.folder).filter(Boolean)])].slice(0, 12);
+}
+function addFavFolder() {
+  const name = (prompt(tr("Ordnername (z.B. Essen, Urlaub):")) || "").trim().slice(0, 32);
+  if (!name) return;
+  const list = favFoldersOf(savedList());
+  if (!list.includes(name)) list.push(name);
+  try { localStorage.setItem("tv-fav-folders", JSON.stringify(list)); } catch {}
+  favFolder = name;
+  renderFavList();
+}
+function setItemFolder(item) {
+  const cur = item.folder || "";
+  const next = prompt(tr("Ordner für {name} (leer = ohne Ordner):", { name: item.name || tr("Favorit") }), cur);
+  if (next === null) return;
+  const f = next.trim().slice(0, 32);
+  const all = savedList();
+  const target = all.find((y) => y.kind === item.kind && samePlace(y.pos, item.pos));
+  if (!target) return;
+  if (f) target.folder = f; else delete target.folder;
+  savedWrite(all);
+  renderFavList();
+}
+function exportFavsGpx(items, title) {
+  if (!items.length) return;
+  const esc = (s) => String(s || "").replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c]));
+  const wpts = items.map((x) => `  <wpt lat="${x.pos[1].toFixed(6)}" lon="${x.pos[0].toFixed(6)}"><name>${esc(x.name || tr(SAVE_KINDS[x.kind]))}</name>${x.folder ? `<type>${esc(x.folder)}</type>` : ""}</wpt>`).join("\n");
+  const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="tiny maps (maps.nenaj.at)" xmlns="http://www.topografix.com/GPX/1/1">\n  <metadata><name>${esc(title || "tiny maps Favoriten")}</name></metadata>\n${wpts}\n</gpx>\n`;
+  const blob = new Blob([gpx], { type: "application/gpx+xml" });
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `tiny-maps-favoriten${favFolder ? "-" + favFolder.toLowerCase().replace(/[^a-z0-9]+/g, "-") : ""}.gpx` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  flash(tr("Favoriten als GPX gespeichert."));
+}
 function favLegend() {
   const li = document.createElement("li"); li.className = "fav-group";
   const b = document.createElement("button");
@@ -9925,8 +10004,23 @@ function renderFavList() {
   ul.hidden = !favListOpen;
   if (!favListOpen) return;
   const c = map.getCenter(), order = { home: 0, work: 1, star: 2 };
-  const rows = l.map((x) => ({ x, d: dist(c.lng, c.lat, x.pos[0], x.pos[1]) })).sort((a, b) => order[a.x.kind] - order[b.x.kind] || a.d - b.d).map(({ x, d }) => {
+  const folders = favFoldersOf(l);
+  if (favFolder && !folders.includes(favFolder)) favFolder = "";
+  const shownList = favFolder ? l.filter((x) => x.folder === favFolder) : l;
+  const folderRow = document.createElement("li");
+  folderRow.className = "fav-folders";
+  const fChip = (label, active, fn) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "fav-fchip", textContent: label });
+    b.setAttribute("aria-pressed", String(active));
+    b.addEventListener("click", fn);
+    folderRow.append(b);
+  };
+  fChip(`${tr("Alle")} (${l.length})`, !favFolder, () => { favFolder = ""; renderFavList(); });
+  for (const f of folders) fChip(`${f} (${l.filter((x) => x.folder === f).length})`, favFolder === f, () => { favFolder = f; renderFavList(); });
+  fChip(tr("+ Ordner"), false, addFavFolder);
+  const rows = shownList.map((x) => ({ x, d: dist(c.lng, c.lat, x.pos[0], x.pos[1]) })).sort((a, b) => order[a.x.kind] - order[b.x.kind] || a.d - b.d).map(({ x, d }) => {
     const li = document.createElement("li"), b = document.createElement("button");
+    li.className = "fav-row";
     const name = x.kind === "star" ? x.name || tr("Favorit") : tr(SAVE_KINDS[x.kind]);
     b.type = "button"; b.className = "fav-item"; b.title = x.kind === "star" ? name : `${name}: ${x.name}`;
     b.append(Object.assign(document.createElement("img"), { src: savedIcon(x.kind), alt: "" }),
@@ -9938,20 +10032,29 @@ function renderFavList() {
       if (innerWidth < 900 && legend.dataset.open === "true") $("legendToggle").click();
       openFav(x);
     });
-    li.append(b); return li;
+    li.append(b);
+    if (x.kind === "star") {
+      const ft = Object.assign(document.createElement("button"), { type: "button", className: "fav-ftag", textContent: x.folder || "+", title: tr("Ordner für {name} (leer = ohne Ordner):", { name }) });
+      ft.addEventListener("click", (e) => { e.stopPropagation(); setItemFolder(x); });
+      li.append(ft);
+    }
+    return li;
   });
   const note = (t) => Object.assign(document.createElement("li"), { className: "fav-note", textContent: t });
-  // under the list one way out: the sheet with the QR code, the file and the link (also with none yet: a saved file
-  // comes back from there)
   const acts = document.createElement("li"); acts.className = "fav-acts";
   const take = el("button", "fav-take-btn"); take.type = "button"; take.id = "favTakeBtn";
   take.setAttribute("aria-haspopup", "dialog"); take.setAttribute("aria-controls", "favTake"); take.setAttribute("aria-expanded", String(!$("favTake").hidden));
   take.append(svgIcon("qr"), el("span", "", tr("Mitnehmen und sichern")));
   take.addEventListener("click", () => { if (!$("favTake").hidden) closeFavTake(); else openFavTake(take); });
   acts.append(take, el("span", "fav-take-hint", tr("QR-Code, Datei oder Link")));
+  if (shownList.length) {
+    const gpx = el("button", "fav-gpx", tr("Liste als GPX exportieren")); gpx.type = "button";
+    gpx.addEventListener("click", () => exportFavsGpx(shownList, favFolder || "tiny maps Favoriten"));
+    acts.append(gpx);
+  }
   if (ftk.btn && !$("favTake").hidden) ftk.btn = take;
   if (!l.length) { ul.replaceChildren(note(tr("Noch keine Favoriten. Tippe im Kärtchen eines Ortes auf das Herz.")), acts); return; }
-  ul.replaceChildren(...rows, note(tr("Gespeichert, nur auf diesem Gerät")), acts);
+  ul.replaceChildren(folderRow, ...rows, note(tr("Gespeichert, nur auf diesem Gerät")), acts);
 }
 map.on("moveend", () => { if (favListOpen) renderFavList(); });
 
@@ -13279,7 +13382,8 @@ function miniCredits(s = miniSrc) {
   const c = document.querySelector(".mini-compact");
   if (c) c.textContent = line;
 }
-let mini = null, real = null;
+let mini = null, real = null, sat = null, gel = null, terrainMod = null;
+const loadTerrainMod = () => (terrainMod ??= import(`./terrain.mjs?v=${V}`).catch(() => { terrainMod = null; return null; }));
 const stile = {};
 const makeStil = (id, noteId) => ({
   notes: () => [noteId],
@@ -13316,6 +13420,18 @@ const LOOKS = {
     },
     enter(l) { l.fly(flying ? flying.view || "chase" : false); l.view(riding?.ego ? "ego" : riding?.side ? "side" : null); },
     boden: () => real.boden() },
+  satellit: { photo: true, notes: () => ["noteLookSat"], get on() { return sat; },
+    async start(photos) {
+      const m = await loadTerrainMod();
+      if (!m) return;
+      sat ??= m.startSatellit(map, { src: photos, onSources: (s) => miniCredits(s), world: WORLD });
+    } },
+  gelaende: { notes: () => ["noteLookGelaende"], get on() { return gel; },
+    async start() {
+      const m = await loadTerrainMod();
+      if (!m) return;
+      gel ??= m.startGelaende(map, { onSources: (s) => miniCredits(s), world: WORLD });
+    } },
   vektor: makeStil("vektor", "noteLookVektor"),
   pergament: makeStil("pergament", "noteLookPergament"),
   aufbau: makeStil("aufbau", "noteLookAufbau"),
@@ -13333,7 +13449,7 @@ async function applyLook() {
   const want = lookWanted(), L = LOOKS[want], photo = !!L.photo;
   $("orthoCredit").hidden = !photo;
   $("satCredit").hidden = !(photo && WORLD);
-  $("demCredit").hidden = want !== "real";
+  $("demCredit").hidden = !(want === "real" || want === "gelaende" || localStorage.getItem("tv-3d-terrain") === "on");
   // (and on the map itself while the look is on: "Datenquelle: basemap.at" in the footer, as basemap.at asks, the
   // City of Vienna's with its photo, the satellite pictures' with theirs, see miniCredits)
   if (!photo) { for (const id of ["miniCredit", "miniCreditWien", "miniCreditS2", "miniCreditBM", "miniCreditDem"]) $(id).hidden = true; for (const a of natLinks.values()) a.hidden = true; miniCredits.last = ""; }
@@ -13419,8 +13535,66 @@ function lookNotes() {
 }
 for (const r of document.querySelectorAll('input[name="look"]')) {
   r.checked = r.value === lookChosen();
-  r.addEventListener("change", () => { if (!r.checked) return; localStorage.setItem("tv-look", r.value); applyLook(); lookNotes(); });
+  r.addEventListener("change", () => { if (!r.checked) return; localStorage.setItem("tv-look", r.value); applyLook(); lookNotes(); syncLayersPop(); });
 }
+/* ---------- Ebenen-Button & Popover (Kartenart + 3D-Berge + Live-Overlays) ---------- */
+let terrain3d = localStorage.getItem("tv-3d-terrain") === "on";
+async function applyTerrain3d() {
+  const on = terrain3d || lookChosen() === "gelaende";
+  if (!on && !terrainMod) return;
+  const m = await loadTerrainMod();
+  if (!m) return;
+  m.set3dTerrain(map, on, (s) => miniCredits(s));
+  if ($("demCredit")) $("demCredit").hidden = !(on || lookChosen() === "real");
+  if ($("miniCreditDem")) $("miniCreditDem").hidden = !on;
+}
+function syncLayersPop() {
+  const cur = lookChosen();
+  for (const b of document.querySelectorAll("#lpLooks .lp-lk")) b.setAttribute("aria-pressed", String(b.dataset.look === cur));
+  $("lpTerrain")?.setAttribute("aria-pressed", String(terrain3d || cur === "gelaende"));
+  $("lpTraffic")?.setAttribute("aria-pressed", String(trafficOn()));
+  if ($("lpTraffic")) $("lpTraffic").hidden = WORLD;
+  $("lpVeh")?.setAttribute("aria-pressed", String(!!$("setVeh")?.checked));
+  $("lpAir")?.setAttribute("aria-pressed", String(!!$("setAir")?.checked));
+}
+function toggleLayersPop(force) {
+  const pop = $("layersPop"), btn = $("layersBtn");
+  if (!pop || !btn) return;
+  const open = typeof force === "boolean" ? force : pop.hidden;
+  pop.hidden = !open;
+  btn.setAttribute("aria-expanded", String(open));
+  if (open) syncLayersPop();
+}
+$("layersBtn")?.addEventListener("click", (e) => { e.stopPropagation(); toggleLayersPop(); });
+$("lpAllLooks")?.addEventListener("click", () => { toggleLayersPop(false); $("settingsBtn")?.click(); if ($("grpMap")) $("grpMap").open = true; });
+for (const b of document.querySelectorAll("#lpLooks .lp-lk")) {
+  b.addEventListener("click", () => {
+    const v = b.dataset.look;
+    localStorage.setItem("tv-look", v);
+    const radio = document.querySelector(`input[name="look"][value="${CSS.escape(v)}"]`);
+    if (radio) radio.checked = true;
+    applyLook(); lookNotes(); syncLayersPop();
+  });
+}
+$("lpTerrain")?.addEventListener("click", () => {
+  terrain3d = !terrain3d;
+  try { localStorage.setItem("tv-3d-terrain", terrain3d ? "on" : "off"); } catch {}
+  applyTerrain3d();
+  syncLayersPop();
+});
+$("lpTraffic")?.addEventListener("click", () => {
+  try { localStorage.setItem("tv-traffic", trafficOn() ? "off" : "on"); } catch {}
+  refreshAsfinagMap();
+  syncLayersPop();
+});
+$("lpVeh")?.addEventListener("click", () => { $("setVeh")?.click(); syncLayersPop(); });
+$("lpAir")?.addEventListener("click", () => { $("setAir")?.click(); syncLayersPop(); });
+addEventListener("pointerdown", (e) => {
+  const pop = $("layersPop");
+  if (pop && !pop.hidden && !pop.contains(e.target) && e.target !== $("layersBtn") && !$("layersBtn")?.contains(e.target)) toggleLayersPop(false);
+}, true);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && $("layersPop") && !$("layersPop").hidden) toggleLayersPop(false); });
+map.on("load", () => { if (terrain3d) applyTerrain3d(); syncLayersPop(); });
 applyLook();
 lookNotes();
 /* ---------- Entdeckt (site/explored.mjs, docs/explored.md, Bogen page "Entdeckt"): the places you have been, as fog
