@@ -75,7 +75,7 @@ export const SERVICES = {
   "warnungen.zamg.at": { gap: 1000, conc: 1, wait: 8000 },
   "gis.lfrz.gv.at": { gap: 1000, conc: 1, wait: 8000 },
   "openholidaysapi.org": { gap: 1000, conc: 1, wait: 8000 },
-  "content.asfinag.at": { gap: 5000, conc: 1, wait: 10000 },
+  "content.asfinag.at": { gap: 400, conc: 2, wait: 12000 },
 };
 // a request the cap turns away: worker.js tells it from a service that does not answer by .busy
 const busyError = (host) => Object.assign(new TypeError(`${host} busy`), { busy: true });
