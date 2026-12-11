@@ -73,13 +73,18 @@ export const SERVICES = {
   "gbfs.nextbike.net": { gap: 1000, conc: 2, wait: 8000 },
   "data.wien.gv.at": { gap: 1000, conc: 2, wait: 8000 },
   "warnungen.zamg.at": { gap: 1000, conc: 1, wait: 8000 },
+  "maps.dwd.de": { gap: 1000, conc: 1, wait: 10000 },
+  "api.met.no": { gap: 1000, conc: 1, wait: 10000 },
+  "opendata-download-warnings.smhi.se": { gap: 1000, conc: 1, wait: 10000 },
+  "api.weather.gov": { gap: 1000, conc: 1, wait: 10000 },
+  "api.weather.gc.ca": { gap: 1000, conc: 1, wait: 10000 },
   "gis.lfrz.gv.at": { gap: 1000, conc: 1, wait: 8000 },
   "openholidaysapi.org": { gap: 1000, conc: 1, wait: 8000 },
   "content.asfinag.at": { gap: 400, conc: 2, wait: 12000 },
 };
 // a request the cap turns away: worker.js tells it from a service that does not answer by .busy
 const busyError = (host) => Object.assign(new TypeError(`${host} busy`), { busy: true });
-const INTERFACES = new Set(["departures", "trip", "route", "geocode", "reverse", "stoerungen", "raeder", "baustellen", "verkehr", "fahrzeug", "live", "live2", "warnungen", "pegel", "feiertage"]);
+const INTERFACES = new Set(["departures", "trip", "route", "geocode", "reverse", "stoerungen", "raeder", "baustellen", "verkehr", "fahrzeug", "live", "live2", "warnungen", "warnungen-welt", "pegel", "feiertage"]);
 const DEFAULT_ORIGINS = "https://maps.nenaj.at,https://world.nenaj.at,tinymaps://app,https://appassets.androidplatform.net";
 
 // a URL in a log line: host and path only, never the query (search text, coordinates)

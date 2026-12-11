@@ -4150,12 +4150,16 @@ function syncAsfinagCredit() {
   const el = $("asfinagCredit");
   if (el) el.hidden = !(asfinagMarks.length || worksMarks.some((m) => m._asfinag));
 }
+const ASFINAG_MIN_Z = 9.5;
 const trafficOn = () => localStorage.getItem("tv-traffic") !== "off";
+function clearAsfinagMarks() {
+  for (const m of asfinagMarks) m.remove();
+  asfinagMarks = [];
+  syncAsfinagCredit();
+}
 async function refreshAsfinagMap() {
-  if (WORLD || nav.on || document.hidden || !trafficOn()) {
-    for (const m of asfinagMarks) m.remove();
-    asfinagMarks = [];
-    syncAsfinagCredit();
+  if (WORLD || nav.on || document.hidden || !trafficOn() || map.getZoom() < ASFINAG_MIN_Z) {
+    clearAsfinagMarks();
     return;
   }
   const c = map.getCenter();
@@ -4163,10 +4167,11 @@ async function refreshAsfinagMap() {
   const data = await liveJson("verkehr", 180000).catch(() => null);
   if (Array.isArray(data?.rast)) asfinagCache.rast = data.rast;
   if (Array.isArray(data?.maut)) asfinagCache.maut = data.maut;
+  if (map.getZoom() < ASFINAG_MIN_Z || !trafficOn() || nav.on) { clearAsfinagMarks(); return; }
   const items = Array.isArray(data?.items) ? data.items : [];
   for (const m of asfinagMarks) m.remove();
   asfinagMarks = [];
-  // on the general map show active motorway jams, accidents and closures (unfall/stau/sperre)
+  // on the general map show active motorway jams, accidents and closures (unfall/stau/sperre) only from zoom 9.5+
   const severe = items.filter((it) => it.kind === "unfall" || it.kind === "stau" || it.kind === "sperre").slice(0, 45);
   for (const it of severe) {
     const msg = LANG !== "de" && it.en ? it.en : it.text;
@@ -4177,6 +4182,10 @@ async function refreshAsfinagMap() {
   syncAsfinagCredit();
 }
 map.on("load", () => setTimeout(refreshAsfinagMap, 2500));
+map.on("zoomend", () => {
+  if (map.getZoom() < ASFINAG_MIN_Z) { if (asfinagMarks.length) clearAsfinagMarks(); }
+  else if (!asfinagMarks.length && !WORLD && !nav.on && trafficOn()) refreshAsfinagMap();
+});
 setInterval(() => { if (!document.hidden && !nav.on) refreshAsfinagMap(); }, 180000);
 
 async function showRoadworks(line) {
@@ -4412,15 +4421,35 @@ function liveAt() {
       // (the answers through the API and its memo: asked again only when older than the server keeps them)
       json: async (path, ttl) => { try { const r = await api(path, ttl, true); return r.ok ? await r.json() : null; } catch { return null; } },
       cardOff: () => { if (!$("card").hidden) closeCard(); },
-      credit: (kind, on) => { const a = $(kind === "warn" ? "warnCredit" : "pegelCredit"); if (a) a.hidden = !on; } });
+      credit: (kind, val) => {
+        if (kind === "warnWorld") {
+          const a = $("warnWorldCredit");
+          if (!a) return;
+          const list = Array.isArray(val) ? val : [];
+          a.hidden = !list.length;
+          if (list.length) {
+            a.textContent = list.map((s) => s.short).join(" · ");
+            a.href = list[0].href;
+          }
+          return;
+        }
+        const a = $(kind === "warn" ? "warnCredit" : "pegelCredit");
+        if (a) a.hidden = !val;
+      } });
     liveAt.m = m;
     return m;
   }).catch((e) => { liveAt.p = null; console.warn("live-at", e); return null; }));
 }
+const EU_WARN_BOX = [[4.5, 47.0], [32.0, 72.0]];
+const NA_WARN_BOX = [[-170.0, 18.0], [-52.0, 72.0]];
+const boundsHit = (b, box) => !(b.getEast() < box[0][0] || b.getWest() > box[1][0] || b.getNorth() < box[0][1] || b.getSouth() > box[1][1]);
+const ptInBox = ([x, y], box) => x >= box[0][0] && x <= box[1][0] && y >= box[0][1] && y <= box[1][1];
 function maybeLiveAt() {
   if (flying || (!warnOn() && !gaugeOn() && !liveAt.m)) return;
-  const b = map.getBounds();
-  if (map.getZoom() < 5 || b.getEast() < AT_BOX[0][0] || b.getWest() > AT_BOX[1][0] || b.getNorth() < AT_BOX[0][1] || b.getSouth() > AT_BOX[1][1]) {
+  const b = map.getBounds(), z = map.getZoom();
+  const inAt = z >= 5 && boundsHit(b, AT_BOX);
+  const inWorldWarn = warnOn() && z >= 4.5 && (boundsHit(b, EU_WARN_BOX) || boundsHit(b, NA_WARN_BOX));
+  if (!inAt && !inWorldWarn) {
     if (liveAt.m) liveAt.m.update();
     return;
   }
@@ -4435,8 +4464,8 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && li
 // a route on screen: the warning it meets before it arrives, as a line under its length and time (after the flight in)
 function liveAtRoute(r) {
   if (!r || !warnOn()) { liveAt.m?.routeNote(null); return; }
-  const out = r.line.every(([x, y]) => x < AT_BOX[0][0] || x > AT_BOX[1][0] || y < AT_BOX[0][1] || y > AT_BOX[1][1]);
-  if (out) { liveAt.m?.routeNote(null); return; }
+  const covered = r.line.some((p) => ptInBox(p, AT_BOX) || ptInBox(p, EU_WARN_BOX) || ptInBox(p, NA_WARN_BOX));
+  if (!covered) { liveAt.m?.routeNote(null); return; }
   const line = r.line, seconds = r.seconds || 0;
   liveAt().then(async (m) => {
     if (!m || routeLine !== line) return;
@@ -14199,7 +14228,7 @@ function sourcesNow() {
     trains: !!trains && trainsOn() && z >= TRAINS_FAR, rail: trains?.sources || null,
     air: !!AIR_BASE && !!air && airOn(), charge: !!document.getElementById("chargeCredit") && !$("chargeCredit").hidden,
     radar: !!map.getLayer("blitzer") && radarShown() && z >= 12.5, bkm: bkmActive, route: !!routeLine || nav.on,
-    warn: !!$("warnCredit") && !$("warnCredit").hidden, pegel: !!$("pegelCredit") && !$("pegelCredit").hidden, feiertage: holidaysUsed(),
+    warn: !!$("warnCredit") && !$("warnCredit").hidden, warnWorld: !!$("warnWorldCredit") && !$("warnWorldCredit").hidden, pegel: !!$("pegelCredit") && !$("pegelCredit").hidden, feiertage: holidaysUsed(),
     events: !!evM && eventsOn() && evM.shown().some(([e]) => e.g === "wien"), eventsorg: !!evM && eventsOn() && evM.shown().some(([e]) => e.g === "org"),
     lang: LANG, voice: HAS_VOICE, asr: !!asrModel(),
     look, lookName: { spiel: "Spiel", mini: "Miniatur", real: "Realistisch", vektor: "Vektor", pergament: "Pergament", aufbau: "Aufbau", kartentisch: "Kartentisch", pixel: "Pixel" }[look] || "Spiel",

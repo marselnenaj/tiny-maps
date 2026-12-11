@@ -17,11 +17,23 @@ const CLASS = { 1: ["Niederwasser", "#7FD6E2"], 2: ["Mittelwasser", "#5B8FE8"], 
 const TRENDS = ["gleichbleibend", "steigend", "fallend"];
 const GEOSPHERE = "https://data.hub.geosphere.at", WARN_PAGE = "https://warnungen.zamg.at/", EHYD = "https://ehyd.gv.at";
 const AT = [9.4, 46.3, 17.3, 49.1];
+const EU_WARN = [4.5, 47.0, 32.0, 72.0];
+const NA_WARN = [-170.0, 18.0, -52.0, 72.0];
+const WARN_SRC = {
+  at: { name: "GeoSphere Austria", short: "GeoSphere Austria", credit: "Datenquelle: GeoSphere Austria - ", linkLabel: GEOSPHERE, href: GEOSPHERE, details: WARN_PAGE, tz: "Europe/Vienna" },
+  dwd: { name: "Deutscher Wetterdienst (DWD)", short: "DWD (CC BY 4.0)", credit: "Datenquelle: Deutscher Wetterdienst (CC BY 4.0) - ", linkLabel: "dwd.de", href: "https://www.dwd.de/", details: "https://www.wettergefahren.de/", tz: "Europe/Berlin" },
+  metno: { name: "MET Norway", short: "MET Norway (CC BY 4.0)", credit: "Datenquelle: MET Norway (CC BY 4.0) - ", linkLabel: "met.no", href: "https://api.met.no/doc/License", details: "https://www.yr.no/", tz: "Europe/Oslo" },
+  smhi: { name: "SMHI", short: "SMHI (CC BY 4.0)", credit: "Datenquelle: SMHI (CC BY 4.0) - ", linkLabel: "smhi.se", href: "https://www.smhi.se/", details: "https://www.smhi.se/vader/varningar-och-meddelanden/varningar", tz: "Europe/Stockholm" },
+  nws: { name: "NOAA / NWS", short: "NOAA/NWS", credit: "Datenquelle: NOAA / National Weather Service (Public Domain) - ", linkLabel: "weather.gov", href: "https://www.weather.gov/", details: "https://alerts.weather.gov/" },
+  eccc: { name: "Environment Canada", short: "Environment Canada (OGL-CA)", credit: "Datenquelle: Environment and Climate Change Canada (OGL-CA) - ", linkLabel: "weather.gc.ca", href: "https://weather.gc.ca/", details: "https://weather.gc.ca/warnings/index_e.html" },
+};
 const TRIANGLE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 18 17H2z" fill="currentColor" stroke="#0A121E" stroke-width="1.4" stroke-linejoin="round"/><path d="M10 7.6v4.6" stroke="#0A121E" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="14.6" r="1.1" fill="#0A121E"/></svg>';
 const CLOSE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg>';
 
 let C = null;                 // the page's helpers (setup)
-let warn = null;              // { t, w: [[type, level, start, end, polygons]] } with a box per warning (prepared)
+let warn = null;              // AT: { t, w: [...] }
+let warnEu = null;            // EU (DE/NO/SE): { t, w: [...] }
+let warnNa = null;            // NA (US/CA): { t, w: [...] }
 let gauges = null;            // the rows of /api/pegel
 let pill = null, sheet = null, sheetFor = null;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -36,24 +48,38 @@ export function setup(ctx) {
   setInterval(() => { if (!document.hidden) { drawWarn(); updatePill(); } }, 60000);
 }
 
-const inAustria = (b) => b[2] > AT[0] && b[0] < AT[2] && b[3] > AT[1] && b[1] < AT[3];
+const hitsBox = (b, box) => b[2] > box[0] && b[0] < box[2] && b[3] > box[1] && b[1] < box[3];
+const inAustria = (b) => hitsBox(b, AT);
+const allWarnList = () => [...(warn?.w || []), ...(warnEu?.w || []), ...(warnNa?.w || [])];
 // the view: asked again only when the answers here are older than the server's (the api's memo keeps them that long)
 // (the map's sources set again only when an answer is new: a move only checks the pill and the footer's credits)
 let gaugeSig = "";
 export async function update() {
   const map = C.map, b = map.getBounds(), view = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
-  const near = inAustria(view) && map.getZoom() >= 5;
+  const z = map.getZoom();
+  const nearAt = inAustria(view) && z >= 5;
+  const nearEu = hitsBox(view, EU_WARN) && z >= 4.5;
+  const nearNa = hitsBox(view, NA_WARN) && z >= 4.5;
   let newWarn = false, newGauges = false;
-  if (C.warnOn() && near) {
-    const j = await C.json("/api/warnungen", 600000);
-    if (j && Array.isArray(j.w) && j.t !== warn?.t) { warn = { t: j.t, w: j.w.map(prepare) }; newWarn = true; }
+  if (C.warnOn()) {
+    const tasks = [];
+    if (nearAt) tasks.push(C.json("/api/warnungen", 600000).then((j) => {
+      if (j && Array.isArray(j.w) && j.t !== warn?.t) { warn = { t: j.t, w: j.w.map(prepare) }; newWarn = true; }
+    }));
+    if (nearEu) tasks.push(C.json("/api/warnungen-welt?r=eu", 600000).then((j) => {
+      if (j && Array.isArray(j.w) && j.t !== warnEu?.t) { warnEu = { t: j.t, w: j.w.map(prepare) }; newWarn = true; }
+    }));
+    if (nearNa) tasks.push(C.json("/api/warnungen-welt?r=na", 600000).then((j) => {
+      if (j && Array.isArray(j.w) && j.t !== warnNa?.t) { warnNa = { t: j.t, w: j.w.map(prepare) }; newWarn = true; }
+    }));
+    if (tasks.length) await Promise.all(tasks);
   }
-  if (C.gaugeOn() && near && map.getZoom() >= 6.5) {
+  if (C.gaugeOn() && nearAt && z >= 6.5) {
     const j = await C.json("/api/pegel", 900000);
     const sig = Array.isArray(j) ? j.length + ":" + j.map((g) => `${g[7]}${g[8]}`).join() : "";
     if (sig && sig !== gaugeSig) { gauges = j; gaugeSig = sig; newGauges = true; }
   }
-  if (newWarn) drawWarn();
+  if (newWarn) drawWarn(); else syncWarnCredits();
   if (newGauges) drawGauges(); else gaugeCredit();
   updatePill();
 }
@@ -61,10 +87,10 @@ export async function update() {
 export function apply() { drawWarn(); drawGauges(); updatePill(); if (!C.warnOn()) closeSheet("warn"); if (!C.gaugeOn()) closeSheet("gauge"); return update(); }
 
 /* ---------- warnings ---------- */
-function prepare([type, level, start, end, polys]) {
+function prepare([type, level, start, end, polys, src, title]) {
   let w = 180, s = 90, e = -180, n = -90;
   for (const poly of polys) for (const [x, y] of poly[0]) { if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; }
-  return { type, level, start, end, polys, box: [w, s, e, n] };
+  return { type, level, start, end, polys, src: src || "at", title: title || "", box: [w, s, e, n] };
 }
 function inRing([x, y], ring) {
   let inside = false;
@@ -79,9 +105,10 @@ const covers = (w, p) => p[0] >= w.box[0] && p[0] <= w.box[2] && p[1] >= w.box[1
 const holds = (w, t) => w.start <= t && t < w.end;
 // the warnings at a point: those holding now first, the strongest first, then those to come
 export function warningsAt(p) {
-  if (!warn || !C.warnOn()) return [];
+  const list = allWarnList();
+  if (!list.length || !C.warnOn()) return [];
   const t = nowS();
-  return warn.w.filter((w) => w.end > t && covers(w, p)).sort((a, b) => holds(b, t) - holds(a, t) || b.level - a.level || a.start - b.start);
+  return list.filter((w) => w.end > t && covers(w, p)).sort((a, b) => holds(b, t) - holds(a, t) || b.level - a.level || a.start - b.start);
 }
 // the layers: below the map's labels and blips, the fill fading close up (the outline stays)
 function warnLayers() {
@@ -91,29 +118,47 @@ function warnLayers() {
   const before = map.getStyle().layers.find((l) => l.type === "symbol" || l.type === "fill-extrusion")?.id;
   const colour = ["match", ["get", "l"], 3, COLOURS[3], 2, COLOURS[2], COLOURS[1]];
   map.addLayer({ id: "at-warn-fill", type: "fill", source: "at-warn",
-    paint: { "fill-color": colour, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 6, ["match", ["get", "l"], 3, 0.3, 2, 0.24, 0.18], 12, 0.1, 15, 0.04] } }, before);
+    paint: { "fill-color": colour, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 4.5, ["match", ["get", "l"], 3, 0.28, 2, 0.22, 0.16], 12, 0.1, 15, 0.04] } }, before);
   map.addLayer({ id: "at-warn-line", type: "line", source: "at-warn", layout: { "line-join": "round" },
-    paint: { "line-color": colour, "line-opacity": 0.85, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 1.2, 12, 2.4] } }, before);
+    paint: { "line-color": colour, "line-opacity": 0.85, "line-width": ["interpolate", ["linear"], ["zoom"], 4.5, 1, 12, 2.4] } }, before);
+}
+function syncWarnCredits() {
+  const map = C?.map;
+  if (!map) return;
+  const t = nowS(), on = C.warnOn();
+  if (!on) { C.credit?.("warn", false); C.credit?.("warnWorld", []); return; }
+  const b = map.getBounds(), view = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+  const vis = allWarnList().filter((w) => holds(w, t) && hitsBox(view, w.box));
+  C.credit?.("warn", vis.some((w) => w.src === "at"));
+  const world = [...new Set(vis.filter((w) => w.src !== "at").map((w) => w.src))].map((k) => WARN_SRC[k]).filter(Boolean);
+  C.credit?.("warnWorld", world);
 }
 function drawWarn() {
   const map = C?.map;
-  if (!map || (!warn && !map.getSource("at-warn"))) return;
+  const list = allWarnList();
+  if (!map || (!list.length && !map.getSource("at-warn"))) return;
   warnLayers();
   const t = nowS(), on = C.warnOn();
   // (the weaker under the stronger: red drawn last)
-  const now = on && warn ? warn.w.filter((w) => holds(w, t)).sort((a, b) => a.level - b.level) : [];
+  const now = on ? list.filter((w) => holds(w, t)).sort((a, b) => a.level - b.level) : [];
   map.getSource("at-warn").setData({ type: "FeatureCollection", features: now.map((w) => ({ type: "Feature",
     geometry: { type: "MultiPolygon", coordinates: w.polys }, properties: { l: w.level, k: w.type } })) });
-  C.credit?.("warn", now.length > 0);
+  syncWarnCredits();
 }
-const fmtTime = (s) => new Intl.DateTimeFormat(C.locale, { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Vienna" }).format(s * 1000).replace(/\.,/g, ",");
-const what = (w) => `${C.tr(LEVELS[w.level])}, ${C.tr(TYPES[w.type])}`;
+const fmtTime = (s, src) => {
+  const tz = WARN_SRC[src]?.tz;
+  const opts = { weekday: "short", hour: "2-digit", minute: "2-digit" };
+  if (tz) opts.timeZone = tz;
+  return new Intl.DateTimeFormat(C.locale, opts).format(s * 1000).replace(/\.,/g, ",");
+};
+const typeWord = (w) => (TYPES[w.type] ? C.tr(TYPES[w.type]) : (w.title || C.tr("Unwetterwarnung")));
+const what = (w) => `${C.tr(LEVELS[w.level])}, ${typeWord(w)}`;
 
 // the pill: while the middle of the view lies in a warning that holds now (not while navigating: the route's line says it)
 function updatePill() {
   if (!C) return;
   const map = C.map, c = map.getCenter(), here = warningsAt([c.lng, c.lat]).filter((w) => holds(w, nowS()));
-  if (!here.length || C.navOn() || map.getZoom() < 6) { if (pill) pill.hidden = true; return; }
+  if (!here.length || C.navOn() || map.getZoom() < 5) { if (pill) pill.hidden = true; return; }
   if (!pill) {
     pill = el("button", "warn-pill"); pill.type = "button";
     pill.addEventListener("click", () => { const m = C.map.getCenter(); openWarn([m.lng, m.lat]); });
@@ -122,7 +167,7 @@ function updatePill() {
   const w = here[0];
   pill.style.setProperty("--warn", COLOURS[w.level]);
   pill.innerHTML = TRIANGLE;
-  pill.append(el("span", "", `${C.tr(LEVELS[w.level])}: ${C.tr(TYPES[w.type])}`));
+  pill.append(el("span", "", `${C.tr(LEVELS[w.level])}: ${typeWord(w)}`));
   pill.setAttribute("aria-label", `${C.tr("Unwetterwarnung")}: ${what(w)}`);
   pill.hidden = false;
 }
@@ -168,16 +213,21 @@ export function openWarn(p) {
     li.style.setProperty("--warn", COLOURS[w.level]);
     const chip = el("span", "at-chip", C.tr(LEVELS[w.level]));
     const text = el("span", "at-warn-text");
-    text.append(el("b", "", C.tr(TYPES[w.type])), el("span", "", holds(w, t) ? C.tr("bis {time}", { time: fmtTime(w.end) })
-      : `${C.tr("ab {time}", { time: fmtTime(w.start) })}, ${C.tr("bis {time}", { time: fmtTime(w.end) })}`));
+    const headTxt = typeWord(w) + (w.title && w.title.toLowerCase() !== typeWord(w).toLowerCase() ? ` · ${w.title}` : "");
+    text.append(el("b", "", headTxt), el("span", "", holds(w, t) ? C.tr("bis {time}", { time: fmtTime(w.end, w.src) })
+      : `${C.tr("ab {time}", { time: fmtTime(w.start, w.src) })}, ${C.tr("bis {time}", { time: fmtTime(w.end, w.src) })}`));
     li.append(chip, text);
     rows.append(li);
   }
+  const srcs = [...new Set(list.map((w) => w.src))].map((k) => WARN_SRC[k] || WARN_SRC.at);
   const more = el("p", "at-links");
-  more.append(link(C.tr("Details"), WARN_PAGE));
-  const credit = el("p", "at-credit", "Datenquelle: GeoSphere Austria - ");
-  credit.append(link(GEOSPHERE, GEOSPHERE));
-  s.replaceChildren(head(null, C.tr("Unwetterwarnung"), "atWarnTitle"), rows, more, credit);
+  for (const src of srcs) more.append(link(`${C.tr("Details")} (${src.name})`, src.details));
+  const credits = srcs.map((src) => {
+    const c = el("p", "at-credit", src.credit);
+    c.append(link(src.linkLabel, src.href));
+    return c;
+  });
+  s.replaceChildren(head(null, C.tr("Unwetterwarnung"), "atWarnTitle"), rows, more, ...credits);
   s.hidden = false;
   return true;
 }
@@ -185,9 +235,10 @@ export function openWarn(p) {
 // the warnings a route meets: any warning holding at some time between now and its arrival, whose area a point of the
 // route (every 500 m) lies in. The strongest first
 export function onRoute(line, seconds) {
-  if (!warn || !C.warnOn() || !line?.length) return [];
+  const list = allWarnList();
+  if (!list.length || !C.warnOn() || !line?.length) return [];
   const t = nowS(), until = t + Math.max(0, seconds || 0);
-  const live = warn.w.filter((w) => w.start <= until && w.end > t);
+  const live = list.filter((w) => w.start <= until && w.end > t);
   if (!live.length) return [];
   let w0 = 180, s0 = 90, e0 = -180, n0 = -90;
   for (const [x, y] of line) { if (x < w0) w0 = x; if (x > e0) e0 = x; if (y < s0) s0 = y; if (y > n0) n0 = y; }

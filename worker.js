@@ -26,7 +26,7 @@ function legacyTarget(slug, url) {
 // limiting rule). The open services behind them (Photon, Nominatim, FOSSGIS, Wiener Linien) ask for fair use. The
 // address search allows more, as it answers while someone types (cached answers count too; in Austria with a pause of
 // 150 ms after a key, answered by our own search, relay/geocoder).
-const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 90, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/verkehr": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30, "/api/where": 10, "/api/warnungen": 20, "/api/pegel": 20, "/api/feiertage": 10, "/api/geocode#bulk": 40, "/og": 30 };
+const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 90, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/verkehr": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30, "/api/where": 10, "/api/warnungen": 20, "/api/warnungen-welt": 20, "/api/pegel": 20, "/api/feiertage": 10, "/api/geocode#bulk": 40, "/og": 30 };
 // (a minute's count dropped once it is over: looked through at most every ten seconds, with the next request, and on
 // the API relay also every ten seconds by its own timer, through the hook on globalThis below; there the address here
 // is already its pseudonym, relay/api.mjs)
@@ -307,6 +307,7 @@ export default {
     if (url.pathname === "/api/verkehr") return asfinagTraffic(ctx);
     if (url.pathname === "/api/fahrzeug") return vehicleAt(url, ctx);
     if (url.pathname === "/api/warnungen") return warnings(ctx);
+    if (url.pathname === "/api/warnungen-welt") return worldWarnings(url, ctx);
     if (url.pathname === "/api/pegel") return gauges(ctx);
     if (url.pathname === "/api/feiertage") return holidays(url, ctx);
     // (on Cloudflare the old address /api/live is answered from the files, without the Worker: see wrangler.jsonc)
@@ -516,6 +517,11 @@ const GAP = {
   "gbfs.nextbike.net": [0, 1000],
   "data.wien.gv.at": [0, 1000],
   "warnungen.zamg.at": [0, 1000],
+  "maps.dwd.de": [0, 1000],
+  "api.met.no": [0, 1000],
+  "opendata-download-warnings.smhi.se": [0, 1000],
+  "api.weather.gov": [0, 1000],
+  "api.weather.gc.ca": [0, 1000],
   "gis.lfrz.gv.at": [0, 1000],
   "openholidaysapi.org": [0, 1000],
 };
@@ -590,6 +596,7 @@ const RELAY_PARAMS = {
   "/api/live": ["rbl"],
   "/api/live2": ["rbl"],
   "/api/warnungen": [],
+  "/api/warnungen-welt": ["r"],
   "/api/pegel": [],
   "/api/feiertage": ["land"],
 };
@@ -610,7 +617,7 @@ async function viaRelay(url, env, ctx) {
   let r;
   try {
     r = await fetch(String(env.API_RELAY).replace(/\/+$/, "") + url.pathname + qs,
-      { headers: { Origin: "https://maps.nenaj.at" }, signal: AbortSignal.timeout(/^\/api\/(route|trip)$/.test(url.pathname) ? 12000 : 5000) });
+      { headers: { Origin: "https://maps.nenaj.at" }, signal: AbortSignal.timeout(/^\/api\/(route|trip|warnungen-welt)$/.test(url.pathname) ? 12000 : 5000) });
   } catch { return down(); }
   if (r.headers.get("X-Api") !== "relay") { await r.body?.cancel(); return down(); }
   // (a relay that does not know this interface yet, an older relay/api.mjs before its update: this Worker answers it
@@ -1411,6 +1418,147 @@ function warnings(ctx) {
       out.push([type, level, start, end, polys.map((poly) => poly.map((ring) => ring.map(([x, y]) => lambertToWgs(x, y))))]);
     }
     return { t: Math.round(now), w: out };
+  }, ctx);
+}
+
+// International official weather warnings (keyless, open-licensed, 10-minute shared cache per region):
+// - EU (r=eu): DWD Germany (CC BY 4.0), MET Norway MetAlerts (CC BY 4.0 / NLOD), SMHI Sweden (CC BY 4.0)
+// - NA (r=na): NOAA/NWS United States (Public Domain), Environment & Climate Change Canada (OGL Canada)
+// Compact wire format matching /api/warnungen: [type (0..7), level (1..3), start, end, polys, src, title]
+function simplifyRing(ring, eps = 0.008) {
+  if (!Array.isArray(ring) || ring.length < 4) return null;
+  const n = ring.length;
+  const keep = new Uint8Array(n);
+  keep[0] = keep[n - 1] = 1;
+  const stack = [[0, n - 1]];
+  const eps2 = eps * eps;
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    if (b - a < 2) continue;
+    const [ax, ay] = ring[a], [bx, by] = ring[b];
+    const dx = bx - ax, dy = by - ay, d2 = dx * dx + dy * dy;
+    let maxD = 0, idx = -1;
+    for (let i = a + 1; i < b; i++) {
+      const [px, py] = ring[i];
+      let dist2;
+      if (d2 === 0) dist2 = (px - ax) ** 2 + (py - ay) ** 2;
+      else {
+        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / d2));
+        dist2 = (px - (ax + t * dx)) ** 2 + (py - (ay + t * dy)) ** 2;
+      }
+      if (dist2 > maxD) { maxD = dist2; idx = i; }
+    }
+    if (maxD > eps2 && idx > 0) { keep[idx] = 1; stack.push([a, idx], [idx, b]); }
+  }
+  const out = [];
+  for (let i = 0; i < n; i++) if (keep[i]) out.push([+ring[i][0].toFixed(3), +ring[i][1].toFixed(3)]);
+  if (out.length < 4) return null;
+  if (out[0][0] !== out[out.length - 1][0] || out[0][1] !== out[out.length - 1][1]) out.push(out[0]);
+  return out;
+}
+function extractPolys(geom, eps = 0.008) {
+  if (!geom) return [];
+  const raw = geom.type === "MultiPolygon" ? geom.coordinates : geom.type === "Polygon" ? [geom.coordinates] : [];
+  const out = [];
+  for (const poly of raw) {
+    if (!Array.isArray(poly) || !poly.length) continue;
+    const outer = simplifyRing(poly[0], eps);
+    if (!outer) continue;
+    out.push([outer]);
+    if (out.length >= 16) break;
+  }
+  return out;
+}
+function warnTypeOf(text) {
+  const s = String(text || "");
+  if (/thunder|gewitter|lightning|tornado|squall/i.test(s)) return 5;
+  if (/glatt|glätte|black ice|freezing|slip|icy|\bice\b|frost/i.test(s)) return 4;
+  if (/snow|schnee|blizzard|avalanche|lawine|winter|sleet/i.test(s)) return 3;
+  if (/wind|sturm|böe|gale|storm|hurricane|cyclone|typhoon/i.test(s)) return 1;
+  if (/rain|regen|flood|hochwasser|surge|coastal|tsunami|thaw|tauwetter/i.test(s)) return 2;
+  if (/heat|hitze|wildfire|fire|uv/i.test(s)) return 6;
+  if (/cold|kälte|chill|arctic/i.test(s)) return 7;
+  return 0;
+}
+const parseSec = (s) => { const ms = Date.parse(s || ""); return Number.isFinite(ms) ? Math.round(ms / 1000) : 0; };
+async function fetchJsonHeaders(url, headers = {}) {
+  const res = await ask(url, { headers, signal: AbortSignal.timeout(10000) });
+  if (!res || !res.ok) return null;
+  return res.json().catch(() => null);
+}
+function worldWarnings(url, ctx) {
+  const r = url.searchParams.get("r") === "na" ? "na" : "eu";
+  return cachedJson(`warnungen-welt-${r}`, 600, async () => {
+    const now = Math.round(Date.now() / 1000);
+    const out = [];
+    const add = (type, level, start, end, geom, src, title, eps = 0.008) => {
+      if (!(level >= 1 && level <= 3)) return;
+      const e = end > now ? end : now + 6 * 3600;
+      const st = start || now;
+      if (e <= now) return;
+      const polys = extractPolys(geom, eps);
+      if (!polys.length) return;
+      out.push([type, level, st, e, polys, src, String(title || "").slice(0, 72)]);
+    };
+    if (r === "eu") {
+      const [dwd, metno, smhi] = await Promise.all([
+        fetchJsonHeaders("https://maps.dwd.de/geoserver/dwd/ows?service=WFS&version=2.0.0&request=GetFeature&typeName=dwd:Warnungen_Gemeinden_vereinigt&outputFormat=application/json").catch(() => null),
+        fetchJsonHeaders("https://api.met.no/weatherapi/metalerts/2.0/current.json").catch(() => null),
+        fetchJsonHeaders("https://opendata-download-warnings.smhi.se/ibww/api/version/1/warning.json").catch(() => null),
+      ]);
+      for (const f of dwd?.features || []) {
+        const p = f.properties || {};
+        const sev = { Minor: 1, Moderate: 2, Severe: 3, Extreme: 3 }[p.SEVERITY] || 0;
+        const end = parseSec(p.EXPIRES);
+        if (!sev || (end && end <= now)) continue;
+        add(warnTypeOf(`${p.EC_GROUP || ""} ${p.EVENT || ""}`), sev, parseSec(p.ONSET || p.EFFECTIVE), end, f.geometry, "dwd", p.EVENT || p.HEADLINE, 0.008);
+      }
+      for (const f of metno?.features || []) {
+        const p = f.properties || {};
+        const lvl = /^4;/.test(p.awareness_level || "") ? 3 : /^3;/.test(p.awareness_level || "") ? 2 : /^2;/.test(p.awareness_level || "") ? 1 : 0;
+        if (!lvl) continue;
+        const iv = f.when?.interval || [];
+        const end = parseSec(iv[1] || p.eventEndingTime);
+        if (end && end <= now) continue;
+        add(warnTypeOf(`${p.awareness_type || ""} ${p.event || ""}`), lvl, parseSec(iv[0]), end, f.geometry, "metno", p.eventAwarenessName || p.event, 0.01);
+      }
+      for (const item of Array.isArray(smhi) ? smhi : []) {
+        const ev = item.event || {};
+        for (const wa of item.warningAreas || []) {
+          const lvl = { YELLOW: 1, ORANGE: 2, RED: 3 }[wa.warningLevel?.code] || 0;
+          if (!lvl) continue;
+          const end = parseSec(wa.approximateEnd);
+          if (end && end <= now) continue;
+          add(warnTypeOf(`${ev.code || ""} ${ev.en || ""}`), lvl, parseSec(wa.approximateStart || wa.published), end, wa.area?.geometry, "smhi", ev.en || wa.eventDescription?.en, 0.01);
+        }
+      }
+    } else {
+      const [nws, eccc] = await Promise.all([
+        fetchJsonHeaders("https://api.weather.gov/alerts/active?status=actual&message_type=alert,update&severity=Moderate,Severe,Extreme", { Accept: "application/geo+json" }).catch(() => null),
+        fetchJsonHeaders("https://api.weather.gc.ca/collections/weather-alerts/items?f=json&limit=200").catch(() => null),
+      ]);
+      for (const f of nws?.features || []) {
+        if (!f.geometry) continue;
+        const p = f.properties || {};
+        const lvl = { Moderate: 1, Severe: 2, Extreme: 3 }[p.severity] || 0;
+        const end = parseSec(p.ends || p.expires);
+        if (!lvl || (end && end <= now)) continue;
+        add(warnTypeOf(p.event), lvl, parseSec(p.onset || p.effective), end, f.geometry, "nws", p.event, 0.01);
+      }
+      for (const f of eccc?.features || []) {
+        if (!f.geometry) continue;
+        const p = f.properties || {};
+        const at = String(p.alert_type || "").toLowerCase();
+        const name = p.alert_name_en || p.alert_short_name_en || "";
+        const lvl = at === "warning" ? (/tornado|hurricane|blizzard|freezing rain|extreme/i.test(name) ? 3 : 2)
+          : at === "watch" ? 2 : (at === "advisory" || at === "statement") ? 1 : 0;
+        const end = parseSec(p.event_end_datetime || p.expiration_datetime);
+        if (!lvl || (end && end <= now)) continue;
+        add(warnTypeOf(name), lvl, parseSec(p.validity_datetime || p.publication_datetime), end, f.geometry, "eccc", name, 0.015);
+      }
+    }
+    out.sort((a, b) => b[1] - a[1] || a[2] - b[2]);
+    return { t: now, w: out.slice(0, 220) };
   }, ctx);
 }
 // Austria Lambert (EPSG:31287: Lambert conformal conic on the Bessel ellipsoid, MGI datum) to WGS84 longitude and
