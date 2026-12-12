@@ -266,7 +266,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
 /* the capitals with live Öffis: a dot in the operator's colour, the group's title as bright as the rows */
 .city-link.is-live .dot::before { width: 10px; height: 10px; background: var(--op, var(--route)); }
 .city-link[data-here="1"] { background: rgb(255 255 255 / .08); }
-.legend-live-btn { width: 100%; margin: 4px 0 2px; padding: 7px 10px; border-radius: 4px; background: color-mix(in srgb, var(--route) 18%, transparent); border: 1px solid color-mix(in srgb, var(--route) 48%, transparent); font-weight: 700; color: var(--fg); }
+.legend-live-btn { width: calc(100% - 12px); margin: 5px 6px 3px; padding: 6px 8px 6px 2px; border-radius: 4px; background: color-mix(in srgb, var(--route) 18%, transparent); border: 1px solid color-mix(in srgb, var(--route) 48%, transparent); font-weight: 700; color: var(--fg); }
 .legend-live-btn:hover { background: color-mix(in srgb, var(--route) 28%, transparent); }
 .legend-live-btn .dot::before { content: ""; display: block; width: 10px; height: 10px; margin: 0 auto; border-radius: 50%; background: var(--route); box-shadow: 0 0 0 2px #fff; }
 .legend-live-btn .live-badge { margin-left: auto; flex: none; white-space: nowrap; padding: 2px 7px; border-radius: 99px; background: #C91666; color: #fff; font: 700 12px/1.25 var(--font-ui); letter-spacing: .04em; font-variant-numeric: tabular-nums; }

@@ -1,10 +1,10 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261212164322";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261212164322";
-import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261212164322";
-import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261212164322";
-const V = "20261212164322"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261212165119";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261212165119";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261212165119";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261212165119";
+const V = "20261212165119"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "29e49083297d";
@@ -1351,7 +1351,7 @@ function buildLegend() {
   const liveBtn = document.createElement("button");
   liveBtn.type = "button"; liveBtn.className = "kind legend-live-btn"; liveBtn.id = "liveCitiesBtn";
   const ldot = document.createElement("span"); ldot.className = "dot";
-  const llbl = document.createElement("span"); llbl.className = "label"; llbl.textContent = tr("Live-Öffis weltweit");
+  const llbl = document.createElement("span"); llbl.className = "label"; llbl.textContent = tr("Live-Öffis");
   const lbg = document.createElement("span"); lbg.className = "live-badge"; lbg.textContent = `${liveCount} ›`;
   liveBtn.append(ldot, llbl, lbg);
   liveBtn.addEventListener("click", () => openLiveCities(liveBtn));
