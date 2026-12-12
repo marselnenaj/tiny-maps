@@ -1,0 +1,1986 @@
+{
+ "wave": "eu-west-north",
+ "raw": {
+  "no-atb": {
+   "credit": "Entur",
+   "licence": "NLOD 2.0",
+   "every": 30000,
+   "url": "https://api.entur.io/realtime/v1/gtfs-rt/trip-updates?datasource=ATB",
+   "headers": {
+    "ET-Client-Name": "tiny_maps-relay"
+   }
+  },
+  "no-kol": {
+   "credit": "Entur",
+   "licence": "NLOD 2.0",
+   "every": 30000,
+   "url": "https://api.entur.io/realtime/v1/gtfs-rt/trip-updates?datasource=KOL",
+   "headers": {
+    "ET-Client-Name": "tiny_maps-relay"
+   }
+  },
+  "no-tro": {
+   "credit": "Entur",
+   "licence": "NLOD 2.0",
+   "every": 30000,
+   "url": "https://api.entur.io/realtime/v1/gtfs-rt/trip-updates?datasource=TRO",
+   "headers": {
+    "ET-Client-Name": "tiny_maps-relay"
+   }
+  },
+  "no-akt": {
+   "credit": "Entur",
+   "licence": "NLOD 2.0",
+   "every": 30000,
+   "url": "https://api.entur.io/realtime/v1/gtfs-rt/trip-updates?datasource=AKT",
+   "headers": {
+    "ET-Client-Name": "tiny_maps-relay"
+   }
+  },
+  "fr-rennes": {
+   "credit": "Rennes Métropole (STAR) / transport.data.gouv.fr",
+   "licence": "ODbL",
+   "every": 30000,
+   "url": "https://proxy.transport.data.gouv.fr/resource/star-rennes-integration-gtfs-rt-vehicle-position"
+  },
+  "fr-nantes": {
+   "credit": "Nantes Métropole (Naolib) / transport.data.gouv.fr",
+   "licence": "Licence Ouverte 2.0",
+   "every": 30000,
+   "url": "https://proxy.transport.data.gouv.fr/resource/naolib-nantes-gtfs-rt-trip-update"
+  },
+  "fr-montpellier": {
+   "credit": "Montpellier Méditerranée Métropole (TaM) / transport.data.gouv.fr",
+   "licence": "ODbL",
+   "every": 30000,
+   "url": "https://gtfsproxy.e-tam.fr/COMMON/VehiclePosition.pb"
+  },
+  "fr-brest": {
+   "credit": "Brest Métropole (Bibus) / transport.data.gouv.fr",
+   "licence": "Licence Ouverte 2.0",
+   "every": 30000,
+   "url": "https://proxy.transport.data.gouv.fr/resource/bibus-brest-gtfs-rt-vehicle-position"
+  },
+  "fr-dijon": {
+   "credit": "Dijon Métropole (DiviaMobilités) / transport.data.gouv.fr",
+   "licence": "Licence Ouverte 2.0",
+   "every": 30000,
+   "url": "https://proxy.transport.data.gouv.fr/resource/divia-dijon-gtfs-rt-vehicle-position"
+  },
+  "fr-angers": {
+   "credit": "Angers Loire Métropole (Irigo) / transport.data.gouv.fr",
+   "licence": "ODbL",
+   "every": 30000,
+   "url": "https://ara-api.enroute.mobi/irigo/gtfs/vehicle-positions"
+  },
+  "fr-metz": {
+   "credit": "Eurométropole de Metz (Le Met') / transport.data.gouv.fr",
+   "licence": "Licence Ouverte 2.0",
+   "every": 30000,
+   "url": "https://proxy.transport.data.gouv.fr/resource/lemet-metz-gtfs-rt-vehicle-position"
+  },
+  "fr-le-havre": {
+   "credit": "Le Havre Seine Métropole (LiA) / transport.data.gouv.fr",
+   "licence": "ODbL",
+   "every": 30000,
+   "url": "https://opendata.transports-lia.fr/gtfs-rt/VehiclePosition.pb"
+  },
+  "fr-nizza": {
+   "credit": "Métropole Nice Côte d'Azur (Lignes d'Azur) / transport.data.gouv.fr",
+   "licence": "Licence Ouverte 2.0",
+   "every": 30000,
+   "url": "https://ara-api.enroute.mobi/rla/gtfs/vehicle-positions"
+  },
+  "fr-toulon": {
+   "credit": "Métropole Toulon-Provence-Méditerranée (Réseau Mistral) / transport.data.gouv.fr",
+   "licence": "Licence Ouverte 2.0",
+   "every": 30000,
+   "url": "https://feed-rdtpm-toulon.ratpdev.com/VehiclePosition/GTFS-RT"
+  },
+  "fr-tours": {
+   "credit": "Tours Métropole Val de Loire (Fil Bleu) / transport.data.gouv.fr",
+   "licence": "Licence Ouverte 2.0",
+   "every": 30000,
+   "url": "https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/vehicle-positions"
+  },
+  "fr-clermont-ferrand": {
+   "credit": "SMTC-AC (T2C) / transport.data.gouv.fr",
+   "licence": "Licence Ouverte 2.0",
+   "every": 30000,
+   "url": "https://proxy.transport.data.gouv.fr/resource/t2c-clermont-gtfs-rt-trip-update"
+  },
+  "fr-toulouse": {
+   "credit": "Tisséo Collectivités (Tisséo) / transport.data.gouv.fr",
+   "licence": "ODbL",
+   "every": 30000,
+   "url": "https://api.tisseo.fr/opendata/gtfsrt/GtfsRt.pb"
+  },
+  "fr-rouen": {
+   "credit": "Métropole Rouen Normandie (Réseau Astuce) / transport.data.gouv.fr",
+   "licence": "Licence Ouverte 2.0",
+   "every": 30000,
+   "url": "https://api.mrn.cityway.fr/dataflow/vehicle-tc-tr/download?provider=TCAR&dataFormat=gtfs-rt"
+  },
+  "fr-amiens": {
+   "credit": "Amiens Métropole (Ametis) / transport.data.gouv.fr",
+   "licence": "Licence Ouverte 2.0",
+   "every": 30000,
+   "url": "https://proxy.transport.data.gouv.fr/resource/ametis-amiens-gtfs-rt-vehicle-position"
+  },
+  "fr-poitiers": {
+   "credit": "Grand Poitiers (Vitalis) / transport.data.gouv.fr",
+   "licence": "ODbL",
+   "every": 30000,
+   "url": "https://data.grandpoitiers.fr/data-fair/api/v1/datasets/offre-de-transport-du-reseau-vitalis/metadata-attachments/poitiers.pbf"
+  },
+  "fr-cannes": {
+   "credit": "Cannes Pays de Lérins (Palm Bus) / transport.data.gouv.fr",
+   "licence": "Licence Ouverte 2.0",
+   "every": 30000,
+   "url": "https://proxy.transport.data.gouv.fr/resource/palmbus-cannes-gtfs-rt-vehicle-position"
+  },
+  "fr-avignon": {
+   "credit": "Grand Avignon (Orizo) / transport.data.gouv.fr",
+   "licence": "Licence Ouverte 2.0",
+   "every": 30000,
+   "url": "https://api.maas-fr.cityway.fr/dataflow/vehicule-tc-tr/download?provider=ORIZO&dataFormat=gtfs-rt"
+  },
+  "fr-quimper": {
+   "credit": "Quimper Bretagne Occidentale (QUB) / transport.data.gouv.fr",
+   "licence": "ODbL",
+   "every": 30000,
+   "url": "https://feed-qub-quimper.ratpdev.com/GTFS-RT_vehiclePosition/gtfs-rt.bin"
+  },
+  "fr-vannes": {
+   "credit": "Golfe du Morbihan - Vannes Agglomération (Kicéo) / transport.data.gouv.fr",
+   "licence": "Licence Ouverte 2.0",
+   "every": 30000,
+   "url": "https://proxy.transport.data.gouv.fr/resource/kiceo-vannes-gtfs-rt-vehicle-position"
+  },
+  "fr-angouleme": {
+   "credit": "GrandAngoulême (Möbius) / transport.data.gouv.fr",
+   "licence": "ODbL",
+   "every": 30000,
+   "url": "https://proxy.transport.data.gouv.fr/resource/mobius-angouleme"
+  },
+  "no-bra": {
+   "credit": "Entur",
+   "licence": "NLOD 2.0",
+   "every": 30000,
+   "url": "https://api.entur.io/realtime/v1/gtfs-rt/trip-updates?datasource=BRA",
+   "headers": {
+    "ET-Client-Name": "tiny_maps-relay"
+   }
+  },
+  "no-mor": {
+   "credit": "Entur",
+   "licence": "NLOD 2.0",
+   "every": 30000,
+   "url": "https://api.entur.io/realtime/v1/gtfs-rt/trip-updates?datasource=MOR",
+   "headers": {
+    "ET-Client-Name": "tiny_maps-relay"
+   }
+  },
+  "no-nor": {
+   "credit": "Entur",
+   "licence": "NLOD 2.0",
+   "every": 30000,
+   "url": "https://api.entur.io/realtime/v1/gtfs-rt/trip-updates?datasource=NOR",
+   "headers": {
+    "ET-Client-Name": "tiny_maps-relay"
+   }
+  },
+  "no-ost": {
+   "credit": "Entur",
+   "licence": "NLOD 2.0",
+   "every": 30000,
+   "url": "https://api.entur.io/realtime/v1/gtfs-rt/trip-updates?datasource=OST",
+   "headers": {
+    "ET-Client-Name": "tiny_maps-relay"
+   }
+  }
+ },
+ "cities": {
+  "rotterdam": {
+   "name": "Rotterdam",
+   "tz": "Europe/Amsterdam",
+   "page": "world",
+   "start": [
+    4.4777,
+    51.9244
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     4.38,
+     51.86
+    ],
+    [
+     4.6,
+     51.97
+    ]
+   ],
+   "gtfs": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+   "modes": [
+    0,
+    1,
+    3
+   ],
+   "licence": "CC0 1.0",
+   "credit": "OVapi / NDOV Loket, CC0 1.0",
+   "creditUrl": "https://gtfs.ovapi.nl/",
+   "colours": {
+    "bus": "#E30613",
+    "tram": "#E30613",
+    "metro": "#009A44"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/nl-ovapi",
+    "every": 60,
+    "fresh": 30
+   },
+   "deps": true,
+   "desc": "Rotterdam as a 3D map with a video game look: trams, the metro and buses move where they really are, live from OVapi's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "OVapi"
+  },
+  "den-haag": {
+   "name": "Den Haag",
+   "tz": "Europe/Amsterdam",
+   "page": "world",
+   "start": [
+    4.3113,
+    52.0799
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     4.22,
+     52.02
+    ],
+    [
+     4.42,
+     52.12
+    ]
+   ],
+   "gtfs": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "CC0 1.0",
+   "credit": "OVapi / NDOV Loket, CC0 1.0",
+   "creditUrl": "https://gtfs.ovapi.nl/",
+   "colours": {
+    "bus": "#E2001A",
+    "tram": "#E2001A"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/nl-ovapi",
+    "every": 60,
+    "fresh": 30
+   },
+   "deps": true,
+   "desc": "The Hague as a 3D map with a video game look: trams and buses move where they really are, live from OVapi's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "OVapi"
+  },
+  "utrecht": {
+   "name": "Utrecht",
+   "tz": "Europe/Amsterdam",
+   "page": "world",
+   "start": [
+    5.1214,
+    52.0907
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     5.02,
+     52.04
+    ],
+    [
+     5.19,
+     52.13
+    ]
+   ],
+   "gtfs": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "CC0 1.0",
+   "credit": "OVapi / NDOV Loket, CC0 1.0",
+   "creditUrl": "https://gtfs.ovapi.nl/",
+   "colours": {
+    "bus": "#F2B600",
+    "tram": "#F2B600"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/nl-ovapi",
+    "every": 60,
+    "fresh": 30
+   },
+   "deps": true,
+   "desc": "Utrecht as a 3D map with a video game look: trams and buses move where they really are, live from OVapi's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "OVapi"
+  },
+  "eindhoven": {
+   "name": "Eindhoven",
+   "tz": "Europe/Amsterdam",
+   "page": "world",
+   "start": [
+    5.4697,
+    51.4416
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     5.4,
+     51.4
+    ],
+    [
+     5.54,
+     51.49
+    ]
+   ],
+   "gtfs": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+   "modes": [
+    3
+   ],
+   "licence": "CC0 1.0",
+   "credit": "OVapi / NDOV Loket, CC0 1.0",
+   "creditUrl": "https://gtfs.ovapi.nl/",
+   "colours": {
+    "bus": "#E4002B"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/nl-ovapi",
+    "every": 60,
+    "fresh": 30
+   },
+   "deps": true,
+   "desc": "Eindhoven as a 3D map with a video game look: buses move where they really are, live from OVapi's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "OVapi"
+  },
+  "groningen": {
+   "name": "Groningen",
+   "tz": "Europe/Amsterdam",
+   "page": "world",
+   "start": [
+    6.5665,
+    53.2194
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     6.5,
+     53.18
+    ],
+    [
+     6.63,
+     53.26
+    ]
+   ],
+   "gtfs": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+   "modes": [
+    3
+   ],
+   "licence": "CC0 1.0",
+   "credit": "OVapi / NDOV Loket, CC0 1.0",
+   "creditUrl": "https://gtfs.ovapi.nl/",
+   "colours": {
+    "bus": "#0A8FD5"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/nl-ovapi",
+    "every": 60,
+    "fresh": 30
+   },
+   "deps": true,
+   "desc": "Groningen as a 3D map with a video game look: buses move where they really are, live from OVapi's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "OVapi"
+  },
+  "maastricht": {
+   "name": "Maastricht",
+   "tz": "Europe/Amsterdam",
+   "page": "world",
+   "start": [
+    5.691,
+    50.8514
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     5.64,
+     50.82
+    ],
+    [
+     5.75,
+     50.88
+    ]
+   ],
+   "gtfs": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+   "modes": [
+    3
+   ],
+   "licence": "CC0 1.0",
+   "credit": "OVapi / NDOV Loket, CC0 1.0",
+   "creditUrl": "https://gtfs.ovapi.nl/",
+   "colours": {
+    "bus": "#00A1B1"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/nl-ovapi",
+    "every": 60,
+    "fresh": 30
+   },
+   "deps": true,
+   "desc": "Maastricht as a 3D map with a video game look: buses move where they really are, live from OVapi's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "OVapi"
+  },
+  "tilburg": {
+   "name": "Tilburg",
+   "tz": "Europe/Amsterdam",
+   "page": "world",
+   "start": [
+    5.0913,
+    51.5555
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     5.0,
+     51.53
+    ],
+    [
+     5.13,
+     51.6
+    ]
+   ],
+   "gtfs": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+   "modes": [
+    3
+   ],
+   "licence": "CC0 1.0",
+   "credit": "OVapi / NDOV Loket, CC0 1.0",
+   "creditUrl": "https://gtfs.ovapi.nl/",
+   "colours": {
+    "bus": "#E4002B"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/nl-ovapi",
+    "every": 60,
+    "fresh": 30
+   },
+   "deps": true,
+   "desc": "Tilburg as a 3D map with a video game look: buses move where they really are, live from OVapi's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "OVapi"
+  },
+  "nijmegen": {
+   "name": "Nijmegen",
+   "tz": "Europe/Amsterdam",
+   "page": "world",
+   "start": [
+    5.8528,
+    51.8426
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     5.78,
+     51.8
+    ],
+    [
+     5.92,
+     51.87
+    ]
+   ],
+   "gtfs": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+   "modes": [
+    3
+   ],
+   "licence": "CC0 1.0",
+   "credit": "OVapi / NDOV Loket, CC0 1.0",
+   "creditUrl": "https://gtfs.ovapi.nl/",
+   "colours": {
+    "bus": "#E4002B"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/nl-ovapi",
+    "every": 60,
+    "fresh": 30
+   },
+   "deps": true,
+   "desc": "Nijmegen as a 3D map with a video game look: buses move where they really are, live from OVapi's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "OVapi"
+  },
+  "arnhem": {
+   "name": "Arnhem",
+   "tz": "Europe/Amsterdam",
+   "page": "world",
+   "start": [
+    5.8987,
+    51.9851
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     5.84,
+     51.95
+    ],
+    [
+     5.98,
+     52.02
+    ]
+   ],
+   "gtfs": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+   "modes": [
+    3
+   ],
+   "licence": "CC0 1.0",
+   "credit": "OVapi / NDOV Loket, CC0 1.0",
+   "creditUrl": "https://gtfs.ovapi.nl/",
+   "colours": {
+    "bus": "#E4002B"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/nl-ovapi",
+    "every": 60,
+    "fresh": 30
+   },
+   "deps": true,
+   "desc": "Arnhem as a 3D map with a video game look: buses move where they really are, live from OVapi's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "OVapi"
+  },
+  "haarlem": {
+   "name": "Haarlem",
+   "tz": "Europe/Amsterdam",
+   "page": "world",
+   "start": [
+    4.6462,
+    52.3874
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     4.6,
+     52.35
+    ],
+    [
+     4.68,
+     52.42
+    ]
+   ],
+   "gtfs": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+   "modes": [
+    3
+   ],
+   "licence": "CC0 1.0",
+   "credit": "OVapi / NDOV Loket, CC0 1.0",
+   "creditUrl": "https://gtfs.ovapi.nl/",
+   "colours": {
+    "bus": "#E4002B"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/nl-ovapi",
+    "every": 60,
+    "fresh": 30
+   },
+   "deps": true,
+   "desc": "Haarlem as a 3D map with a video game look: buses move where they really are, live from OVapi's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "OVapi"
+  },
+  "leiden": {
+   "name": "Leiden",
+   "tz": "Europe/Amsterdam",
+   "page": "world",
+   "start": [
+    4.4792,
+    52.1601
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     4.44,
+     52.13
+    ],
+    [
+     4.54,
+     52.19
+    ]
+   ],
+   "gtfs": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+   "modes": [
+    3
+   ],
+   "licence": "CC0 1.0",
+   "credit": "OVapi / NDOV Loket, CC0 1.0",
+   "creditUrl": "https://gtfs.ovapi.nl/",
+   "colours": {
+    "bus": "#00A1B1"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/nl-ovapi",
+    "every": 60,
+    "fresh": 30
+   },
+   "deps": true,
+   "desc": "Leiden as a 3D map with a video game look: buses move where they really are, live from OVapi's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "OVapi"
+  },
+  "breda": {
+   "name": "Breda",
+   "tz": "Europe/Amsterdam",
+   "page": "world",
+   "start": [
+    4.7683,
+    51.5719
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     4.72,
+     51.56
+    ],
+    [
+     4.83,
+     51.62
+    ]
+   ],
+   "gtfs": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+   "modes": [
+    3
+   ],
+   "licence": "CC0 1.0",
+   "credit": "OVapi / NDOV Loket, CC0 1.0",
+   "creditUrl": "https://gtfs.ovapi.nl/",
+   "colours": {
+    "bus": "#00A1B1"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/nl-ovapi",
+    "every": 60,
+    "fresh": 30
+   },
+   "deps": true,
+   "desc": "Breda as a 3D map with a video game look: buses move where they really are, live from OVapi's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "OVapi"
+  },
+  "enschede": {
+   "name": "Enschede",
+   "tz": "Europe/Amsterdam",
+   "page": "world",
+   "start": [
+    6.8937,
+    52.2215
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     6.83,
+     52.19
+    ],
+    [
+     6.94,
+     52.25
+    ]
+   ],
+   "gtfs": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+   "modes": [
+    3
+   ],
+   "licence": "CC0 1.0",
+   "credit": "OVapi / NDOV Loket, CC0 1.0",
+   "creditUrl": "https://gtfs.ovapi.nl/",
+   "colours": {
+    "bus": "#00A1B1"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/nl-ovapi",
+    "every": 60,
+    "fresh": 30
+   },
+   "deps": true,
+   "desc": "Enschede as a 3D map with a video game look: buses move where they really are, live from OVapi's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "OVapi"
+  },
+  "zwolle": {
+   "name": "Zwolle",
+   "tz": "Europe/Amsterdam",
+   "page": "world",
+   "start": [
+    6.083,
+    52.5168
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     6.05,
+     52.48
+    ],
+    [
+     6.15,
+     52.54
+    ]
+   ],
+   "gtfs": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+   "modes": [
+    3
+   ],
+   "licence": "CC0 1.0",
+   "credit": "OVapi / NDOV Loket, CC0 1.0",
+   "creditUrl": "https://gtfs.ovapi.nl/",
+   "colours": {
+    "bus": "#E4002B"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/nl-ovapi",
+    "every": 60,
+    "fresh": 30
+   },
+   "deps": true,
+   "desc": "Zwolle as a 3D map with a video game look: buses move where they really are, live from OVapi's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "OVapi"
+  },
+  "trondheim": {
+   "name": "Trondheim",
+   "tz": "Europe/Oslo",
+   "page": "world",
+   "start": [
+    10.3951,
+    63.4305
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     10.3,
+     63.36
+    ],
+    [
+     10.52,
+     63.46
+    ]
+   ],
+   "gtfs": "https://storage.googleapis.com/marduk-production/outbound/gtfs/rb_atb-aggregated-gtfs.zip",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "NLOD",
+   "credit": "Entur (AtB), NLOD",
+   "creditUrl": "https://developer.entur.org/",
+   "colours": {
+    "bus": "#A2AD00",
+    "tram": "#37424A"
+   },
+   "rt": {
+    "kind": "gtfsrt-tu",
+    "via": "relay",
+    "relay": "/raw/no-atb",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Trondheim as a 3D map with a video game look: trams and buses move by their real-time delays from Entur's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Entur"
+  },
+  "stavanger": {
+   "name": "Stavanger",
+   "tz": "Europe/Oslo",
+   "page": "world",
+   "start": [
+    5.7331,
+    58.97
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     5.6,
+     58.84
+    ],
+    [
+     5.8,
+     59.0
+    ]
+   ],
+   "gtfs": "https://storage.googleapis.com/marduk-production/outbound/gtfs/rb_kol-aggregated-gtfs.zip",
+   "modes": [
+    3
+   ],
+   "licence": "NLOD",
+   "credit": "Entur (Kolumbus), NLOD",
+   "creditUrl": "https://developer.entur.org/",
+   "colours": {
+    "bus": "#00A651"
+   },
+   "rt": {
+    "kind": "gtfsrt-tu",
+    "via": "relay",
+    "relay": "/raw/no-kol",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Stavanger as a 3D map with a video game look: buses move by their real-time delays from Entur's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Entur"
+  },
+  "tromsoe": {
+   "name": "Tromsø",
+   "tz": "Europe/Oslo",
+   "page": "world",
+   "start": [
+    18.9553,
+    69.6492
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     18.85,
+     69.62
+    ],
+    [
+     19.08,
+     69.72
+    ]
+   ],
+   "gtfs": "https://storage.googleapis.com/marduk-production/outbound/gtfs/rb_tro-aggregated-gtfs.zip",
+   "modes": [
+    3
+   ],
+   "licence": "NLOD",
+   "credit": "Entur (Svipper), NLOD",
+   "creditUrl": "https://developer.entur.org/",
+   "colours": {
+    "bus": "#0077C8"
+   },
+   "rt": {
+    "kind": "gtfsrt-tu",
+    "via": "relay",
+    "relay": "/raw/no-tro",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Tromsø as a 3D map with a video game look: buses move by their real-time delays from Entur's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Entur"
+  },
+  "kristiansand": {
+   "name": "Kristiansand",
+   "tz": "Europe/Oslo",
+   "page": "world",
+   "start": [
+    7.9956,
+    58.1467
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     7.9,
+     58.1
+    ],
+    [
+     8.12,
+     58.2
+    ]
+   ],
+   "gtfs": "https://storage.googleapis.com/marduk-production/outbound/gtfs/rb_akt-aggregated-gtfs.zip",
+   "modes": [
+    3
+   ],
+   "licence": "NLOD",
+   "credit": "Entur (AKT), NLOD",
+   "creditUrl": "https://developer.entur.org/",
+   "colours": {
+    "bus": "#E4002B"
+   },
+   "rt": {
+    "kind": "gtfsrt-tu",
+    "via": "relay",
+    "relay": "/raw/no-akt",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Kristiansand as a 3D map with a video game look: buses move by their real-time delays from Entur's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Entur"
+  },
+  "rennes": {
+   "name": "Rennes",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    -1.6778,
+    48.1173
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -1.76,
+     48.05
+    ],
+    [
+     -1.59,
+     48.16
+    ]
+   ],
+   "gtfs": "https://eu.ftp.opendatasoft.com/star/gtfs/GTFS_STAR_BUS_METRO_EN_COURS.zip",
+   "modes": [
+    1,
+    3
+   ],
+   "licence": "ODbL",
+   "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+   "credit": "Rennes Métropole (STAR), ODbL",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/versions-des-horaires-theoriques-des-lignes-de-bus-et-de-metro-du-reseau-star-dans-les-formats-gtfs-et-netex-ainsi-que-les-urls-dacces-au-gtfs-rt-",
+   "colours": {
+    "bus": "#0096D7",
+    "metro": "#E2001A"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/fr-rennes",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Rennes as a 3D map with a video game look: the metro and buses move where they really are, live from STAR's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "STAR"
+  },
+  "nantes": {
+   "name": "Nantes",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    -1.5536,
+    47.2184
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -1.65,
+     47.16
+    ],
+    [
+     -1.47,
+     47.28
+    ]
+   ],
+   "gtfs": "https://data.nantesmetropole.fr/explore/dataset/244400404_transports_commun_naolib_nantes_metropole_gtfs/files/0cc0469a72de54ee045cb66d1a21de9e/download/",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "Licence Ouverte 2.0",
+   "licenceUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "credit": "Nantes Métropole (Naolib), Licence Ouverte 2.0",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/reseau-de-transports-collectifs-naolib",
+   "colours": {
+    "bus": "#00A650",
+    "tram": "#00A650"
+   },
+   "rt": {
+    "kind": "gtfsrt-tu",
+    "via": "relay",
+    "relay": "/raw/fr-nantes",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Nantes as a 3D map with a video game look: trams and buses move by their real-time delays from Naolib's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Naolib"
+  },
+  "montpellier": {
+   "name": "Montpellier",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    3.8767,
+    43.6108
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     3.8,
+     43.56
+    ],
+    [
+     3.96,
+     43.67
+    ]
+   ],
+   "gtfs": "https://gtfsproxy.e-tam.fr/COMMON/GTFS.zip",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "ODbL",
+   "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+   "credit": "Montpellier Méditerranée Métropole (TaM), ODbL",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/offre-de-transport-tam-en-temps-reel-gtfs-rt-urbain-et-suburbain",
+   "colours": {
+    "bus": "#005CA9",
+    "tram": "#005CA9"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/fr-montpellier",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Montpellier as a 3D map with a video game look: trams and buses move where they really are, live from TaM's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "TaM"
+  },
+  "brest": {
+   "name": "Brest",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    -4.4861,
+    48.3904
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -4.57,
+     48.36
+    ],
+    [
+     -4.4,
+     48.44
+    ]
+   ],
+   "gtfs": "https://s3.eu-west-1.amazonaws.com/files.orchestra.ratpdev.com/networks/bibus/exports/medias.zip",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "Licence Ouverte 2.0",
+   "licenceUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "credit": "Brest Métropole (Bibus), Licence Ouverte 2.0",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/horaires-theoriques-et-temps-reel-des-bus-et-tramways-circulant-sur-le-territoire-de-brest-metropole",
+   "colours": {
+    "bus": "#E5007D",
+    "tram": "#B5BD00"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/fr-brest",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Brest as a 3D map with a video game look: trams and buses move where they really are, live from Bibus's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Bibus"
+  },
+  "dijon": {
+   "name": "Dijon",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    5.0415,
+    47.322
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     4.96,
+     47.27
+    ],
+    [
+     5.12,
+     47.37
+    ]
+   ],
+   "gtfs": "https://static.data.gouv.fr/resources/gtfs-diviamobilites/20261201-121047/gtfs-diviamobilites-current.zip",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "Licence Ouverte 2.0",
+   "licenceUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "credit": "Dijon Métropole (DiviaMobilités), Licence Ouverte 2.0",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/gtfs-diviamobilites",
+   "colours": {
+    "bus": "#E5007D",
+    "tram": "#E5007D"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/fr-dijon",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Dijon as a 3D map with a video game look: trams and buses move where they really are, live from DiviaMobilités's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "DiviaMobilités"
+  },
+  "angers": {
+   "name": "Angers",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    -0.5532,
+    47.4712
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -0.64,
+     47.42
+    ],
+    [
+     -0.46,
+     47.52
+    ]
+   ],
+   "gtfs": "https://chouette.enroute.mobi/api/v1/datas/Irigo/gtfs.zip",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "ODbL",
+   "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+   "credit": "Angers Loire Métropole (Irigo), ODbL",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/angers-loire-metropole-reseau-irigo-gtfs-gtfs-rt-siri",
+   "colours": {
+    "bus": "#0079C2",
+    "tram": "#E2001A"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/fr-angers",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Angers as a 3D map with a video game look: trams and buses move where they really are, live from Irigo's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Irigo",
+   "ungrouped": true
+  },
+  "metz": {
+   "name": "Metz",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    6.1757,
+    49.1193
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     6.1,
+     49.06
+    ],
+    [
+     6.26,
+     49.16
+    ]
+   ],
+   "gtfs": "https://data.lemet.fr/documents/LEMET-gtfs.zip",
+   "modes": [
+    3
+   ],
+   "licence": "Licence Ouverte 2.0",
+   "licenceUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "credit": "Eurométropole de Metz (Le Met'), Licence Ouverte 2.0",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/fichiers-gtfs-eurometropole-de-metz",
+   "colours": {
+    "bus": "#E2001A"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/fr-metz",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Metz as a 3D map with a video game look: buses move where they really are, live from Le Met''s open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Le Met'"
+  },
+  "le-havre": {
+   "name": "Le Havre",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    0.1079,
+    49.4944
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     0.07,
+     49.47
+    ],
+    [
+     0.26,
+     49.56
+    ]
+   ],
+   "gtfs": "https://opendata.transports-lia.fr/gtfs/GTFS.zip",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "ODbL",
+   "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+   "credit": "Le Havre Seine Métropole (LiA), ODbL",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/reseau-de-transport-en-commun-lia-gtfs-siri",
+   "colours": {
+    "bus": "#009FE3",
+    "tram": "#009FE3"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/fr-le-havre",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Le Havre as a 3D map with a video game look: trams and buses move where they really are, live from LiA's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "LiA"
+  },
+  "nizza": {
+   "name": "Nizza",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    7.262,
+    43.7102
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     7.19,
+     43.65
+    ],
+    [
+     7.33,
+     43.76
+    ]
+   ],
+   "gtfs": "https://chouette.enroute.mobi/api/v1/datas/OpendataRLA/gtfs.zip",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "Licence Ouverte 2.0",
+   "licenceUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "credit": "Métropole Nice Côte d'Azur (Lignes d'Azur), Licence Ouverte 2.0",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/donnees-statiques-et-dynamiques-du-reseau-de-transport-lignes-dazur",
+   "colours": {
+    "bus": "#0069B4",
+    "tram": "#B5121B"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/fr-nizza",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Nice as a 3D map with a video game look: trams and buses move where they really are, live from Lignes d'Azur's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Lignes d'Azur"
+  },
+  "toulon": {
+   "name": "Toulon",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    5.928,
+    43.1242
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     5.85,
+     43.08
+    ],
+    [
+     6.05,
+     43.16
+    ]
+   ],
+   "gtfs": "https://static.data.gouv.fr/resources/reseau-de-transport-urbain-de-la-metropole-toulon-provence-mediterranee/b0789d9e-5077-4124-b6b2-773353ada8cf/20261203-154330/gtfs-farev2-03122026.zip",
+   "modes": [
+    3
+   ],
+   "licence": "Licence Ouverte 2.0",
+   "licenceUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "credit": "Métropole Toulon-Provence-Méditerranée (Réseau Mistral), Licence Ouverte 2.0",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/reseau-de-transport-urbain-de-la-metropole-toulon-provence-mediterranee",
+   "colours": {
+    "bus": "#0072BC"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/fr-toulon",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Toulon as a 3D map with a video game look: buses move where they really are, live from Réseau Mistral's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Réseau Mistral"
+  },
+  "tours": {
+   "name": "Tours",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    0.6848,
+    47.3941
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     0.62,
+     47.34
+    ],
+    [
+     0.76,
+     47.44
+    ]
+   ],
+   "gtfs": "https://data.tours-metropole.fr/api/v2/catalog/datasets/horaires-temps-reel-gtfsrt-reseau-filbleu-tmvl/alternative_exports/filbleu_gtfszip",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "Licence Ouverte 2.0",
+   "licenceUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "credit": "Tours Métropole Val de Loire (Fil Bleu), Licence Ouverte 2.0",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/fil-bleu-syndicat-des-mobilites-gtfs-gtfs-rt",
+   "colours": {
+    "bus": "#009FE3",
+    "tram": "#009FE3"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/fr-tours",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Tours as a 3D map with a video game look: trams and buses move where they really are, live from Fil Bleu's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Fil Bleu"
+  },
+  "clermont-ferrand": {
+   "name": "Clermont-Ferrand",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    3.087,
+    45.7772
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     3.03,
+     45.73
+    ],
+    [
+     3.18,
+     45.83
+    ]
+   ],
+   "gtfs": "https://opendata.clermontmetropole.eu/api/explore/v2.1/catalog/datasets/gtfs-smtc/alternative_exports/gtfs/",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "Licence Ouverte 2.0",
+   "licenceUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "credit": "SMTC-AC (T2C), Licence Ouverte 2.0",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/syndicat-mixte-des-transports-en-commun-de-lagglomeration-clermontoise-smtc-ac-reseau-t2c-gtfs-gtfs-rt",
+   "colours": {
+    "bus": "#E2001A",
+    "tram": "#E2001A"
+   },
+   "rt": {
+    "kind": "gtfsrt-tu",
+    "via": "relay",
+    "relay": "/raw/fr-clermont-ferrand",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Clermont-Ferrand as a 3D map with a video game look: trams and buses move by their real-time delays from T2C's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "T2C"
+  },
+  "toulouse": {
+   "name": "Toulouse",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    1.4442,
+    43.6047
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     1.34,
+     43.53
+    ],
+    [
+     1.52,
+     43.67
+    ]
+   ],
+   "gtfs": "https://data.toulouse-metropole.fr/explore/dataset/tisseo-gtfs/files/fc1dda89077cf37e4f7521760e0ef4e9/download/",
+   "modes": [
+    0,
+    1,
+    3
+   ],
+   "licence": "ODbL",
+   "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+   "credit": "Tisséo Collectivités (Tisséo), ODbL",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/tisseo-reseau-transport-urbain-toulousain",
+   "colours": {
+    "bus": "#E2001A",
+    "tram": "#005CA9",
+    "metro": "#E2001A"
+   },
+   "rt": {
+    "kind": "gtfsrt-tu",
+    "via": "relay",
+    "relay": "/raw/fr-toulouse",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Toulouse as a 3D map with a video game look: trams, the metro and buses move by their real-time delays from Tisséo's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Tisséo"
+  },
+  "rouen": {
+   "name": "Rouen",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    1.0993,
+    49.4432
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     1.0,
+     49.37
+    ],
+    [
+     1.16,
+     49.48
+    ]
+   ],
+   "gtfs": "https://api.mrn.cityway.fr/dataflow/offre-tc/download?provider=ASTUCE&dataFormat=gtfs&dataProfil=ASTUCE",
+   "modes": [
+    1,
+    3
+   ],
+   "licence": "Licence Ouverte 2.0",
+   "licenceUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "credit": "Métropole Rouen Normandie (Réseau Astuce), Licence Ouverte 2.0",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/donnees-statiques-et-temps-reel-du-reseau-astuce-metropole-rouen-normandie",
+   "colours": {
+    "bus": "#0072BC",
+    "metro": "#0072BC"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/fr-rouen",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Rouen as a 3D map with a video game look: the light rail and buses move where they really are, live from Réseau Astuce's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Réseau Astuce",
+   "ungrouped": true
+  },
+  "amiens": {
+   "name": "Amiens",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    2.2957,
+    49.8941
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     2.23,
+     49.85
+    ],
+    [
+     2.36,
+     49.93
+    ]
+   ],
+   "gtfs": "https://static.data.gouv.fr/resources/ametis/20261118-110319/keolis-amiens-v1-2026-11-18.zip",
+   "modes": [
+    3
+   ],
+   "licence": "Licence Ouverte 2.0",
+   "licenceUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "credit": "Amiens Métropole (Ametis), Licence Ouverte 2.0",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/ametis",
+   "colours": {
+    "bus": "#E5007D"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/fr-amiens",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Amiens as a 3D map with a video game look: buses move where they really are, live from Ametis's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Ametis"
+  },
+  "poitiers": {
+   "name": "Poitiers",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    0.3404,
+    46.5802
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     0.28,
+     46.53
+    ],
+    [
+     0.43,
+     46.63
+    ]
+   ],
+   "gtfs": "https://data.grandpoitiers.fr/data-fair/api/v1/datasets/offre-de-transport-du-reseau-vitalis/metadata-attachments/gtfs.zip",
+   "modes": [
+    3
+   ],
+   "licence": "ODbL",
+   "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+   "credit": "Grand Poitiers (Vitalis), ODbL",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/mobilite-offre-de-transport-du-reseau-bus-gtfs-gtfs-rt",
+   "colours": {
+    "bus": "#E2001A"
+   },
+   "rt": {
+    "kind": "gtfsrt-tu",
+    "via": "relay",
+    "relay": "/raw/fr-poitiers",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Poitiers as a 3D map with a video game look: buses move by their real-time delays from Vitalis's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Vitalis"
+  },
+  "cannes": {
+   "name": "Cannes",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    7.0174,
+    43.5528
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     6.93,
+     43.52
+    ],
+    [
+     7.08,
+     43.61
+    ]
+   ],
+   "gtfs": "https://static.data.gouv.fr/resources/horaires-theoriques-et-temps-reel-gtfs-gtfs-rt-du-reseau-palmbus-cannes-pays-de-lerins/20261027-070043/palmbus-cannes-fr.zip",
+   "modes": [
+    3
+   ],
+   "licence": "Licence Ouverte 2.0",
+   "licenceUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "credit": "Cannes Pays de Lérins (Palm Bus), Licence Ouverte 2.0",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/horaires-theoriques-et-temps-reel-gtfs-gtfs-rt-du-reseau-palmbus-cannes-pays-de-lerins",
+   "colours": {
+    "bus": "#0072BC"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/fr-cannes",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Cannes as a 3D map with a video game look: buses move where they really are, live from Palm Bus's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Palm Bus"
+  },
+  "avignon": {
+   "name": "Avignon",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    4.8057,
+    43.9493
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     4.76,
+     43.9
+    ],
+    [
+     4.92,
+     43.99
+    ]
+   ],
+   "gtfs": "https://api.maas-fr.cityway.fr/dataflow/offre-tc/download?provider=ORIZO&dataFormat=GTFS&dataProfil=OPENDATA",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "Licence Ouverte 2.0",
+   "licenceUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "credit": "Grand Avignon (Orizo), Licence Ouverte 2.0",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/reseau-orizo-grand-avignon",
+   "colours": {
+    "bus": "#E2001A",
+    "tram": "#E2001A"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/fr-avignon",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Avignon as a 3D map with a video game look: trams and buses move where they really are, live from Orizo's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Orizo"
+  },
+  "quimper": {
+   "name": "Quimper",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    -4.1024,
+    47.996
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -4.16,
+     47.96
+    ],
+    [
+     -4.03,
+     48.03
+    ]
+   ],
+   "gtfs": "https://s3.eu-west-1.amazonaws.com/files.orchestra.ratpdev.com/networks/qbo/exports/medias.zip",
+   "modes": [
+    3
+   ],
+   "licence": "ODbL",
+   "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+   "credit": "Quimper Bretagne Occidentale (QUB), ODbL",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/horaires-theoriques-et-du-reseau-de-transports-qub-transports-urbains-de-quimper-bretagne-occidentale",
+   "colours": {
+    "bus": "#E2001A"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/fr-quimper",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Quimper as a 3D map with a video game look: buses move where they really are, live from QUB's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "QUB"
+  },
+  "vannes": {
+   "name": "Vannes",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    -2.7603,
+    47.6582
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -2.82,
+     47.62
+    ],
+    [
+     -2.69,
+     47.69
+    ]
+   ],
+   "gtfs": "https://static.data.gouv.fr/resources/reseau-urbain-kiceo/20261202-175132/gtfs-20261202-184928-kiceo.zip",
+   "modes": [
+    3
+   ],
+   "licence": "Licence Ouverte 2.0",
+   "licenceUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "credit": "Golfe du Morbihan - Vannes Agglomération (Kicéo), Licence Ouverte 2.0",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/reseau-urbain-kiceo",
+   "colours": {
+    "bus": "#009FE3"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/fr-vannes",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Vannes as a 3D map with a video game look: buses move where they really are, live from Kicéo's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Kicéo"
+  },
+  "angouleme": {
+   "name": "Angoulême",
+   "tz": "Europe/Paris",
+   "page": "world",
+   "start": [
+    0.156,
+    45.6484
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     0.08,
+     45.6
+    ],
+    [
+     0.23,
+     45.7
+    ]
+   ],
+   "gtfs": "https://static.data.gouv.fr/resources/horaires-theoriques-et-temps-reel-reseau-mobius/20260902-073820/gtfs-mobius-saison26-27-20260825-tad.zip",
+   "modes": [
+    3
+   ],
+   "licence": "ODbL",
+   "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+   "credit": "GrandAngoulême (Möbius), ODbL",
+   "creditUrl": "https://transport.data.gouv.fr/datasets/horaires-theoriques-et-temps-reel-reseau-mobius",
+   "colours": {
+    "bus": "#E2001A"
+   },
+   "rt": {
+    "kind": "gtfsrt-tu",
+    "via": "relay",
+    "relay": "/raw/fr-angouleme",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Angoulême as a 3D map with a video game look: buses move by their real-time delays from Möbius's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Möbius"
+  },
+  "drammen": {
+   "name": "Drammen",
+   "tz": "Europe/Oslo",
+   "page": "world",
+   "start": [
+    10.2045,
+    59.744
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     10.12,
+     59.7
+    ],
+    [
+     10.3,
+     59.78
+    ]
+   ],
+   "gtfs": "https://storage.googleapis.com/marduk-production/outbound/gtfs/rb_bra-aggregated-gtfs.zip",
+   "modes": [
+    3
+   ],
+   "licence": "NLOD",
+   "credit": "Entur (Brakar), NLOD",
+   "creditUrl": "https://developer.entur.org/",
+   "colours": {
+    "bus": "#00A3AD"
+   },
+   "rt": {
+    "kind": "gtfsrt-tu",
+    "via": "relay",
+    "relay": "/raw/no-bra",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Drammen as a 3D map with a video game look: buses move by their real-time delays from Entur's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Entur"
+  },
+  "aalesund": {
+   "name": "Ålesund",
+   "tz": "Europe/Oslo",
+   "page": "world",
+   "start": [
+    6.1549,
+    62.4722
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     6.08,
+     62.44
+    ],
+    [
+     6.42,
+     62.5
+    ]
+   ],
+   "gtfs": "https://storage.googleapis.com/marduk-production/outbound/gtfs/rb_mor-aggregated-gtfs.zip",
+   "modes": [
+    3
+   ],
+   "licence": "NLOD",
+   "credit": "Entur (FRAM), NLOD",
+   "creditUrl": "https://developer.entur.org/",
+   "colours": {
+    "bus": "#E4002B"
+   },
+   "rt": {
+    "kind": "gtfsrt-tu",
+    "via": "relay",
+    "relay": "/raw/no-mor",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Ålesund as a 3D map with a video game look: buses move by their real-time delays from Entur's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Entur"
+  },
+  "bodoe": {
+   "name": "Bodø",
+   "tz": "Europe/Oslo",
+   "page": "world",
+   "start": [
+    14.4049,
+    67.2804
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     14.33,
+     67.26
+    ],
+    [
+     14.5,
+     67.31
+    ]
+   ],
+   "gtfs": "https://storage.googleapis.com/marduk-production/outbound/gtfs/rb_nor-aggregated-gtfs.zip",
+   "modes": [
+    3
+   ],
+   "licence": "NLOD",
+   "credit": "Entur (Reis Nordland), NLOD",
+   "creditUrl": "https://developer.entur.org/",
+   "colours": {
+    "bus": "#0077C8"
+   },
+   "rt": {
+    "kind": "gtfsrt-tu",
+    "via": "relay",
+    "relay": "/raw/no-nor",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Bodø as a 3D map with a video game look: buses move by their real-time delays from Entur's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Entur"
+  },
+  "fredrikstad": {
+   "name": "Fredrikstad",
+   "tz": "Europe/Oslo",
+   "page": "world",
+   "start": [
+    10.9298,
+    59.2181
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     10.88,
+     59.18
+    ],
+    [
+     11.02,
+     59.25
+    ]
+   ],
+   "gtfs": "https://storage.googleapis.com/marduk-production/outbound/gtfs/rb_ost-aggregated-gtfs.zip",
+   "modes": [
+    3
+   ],
+   "licence": "NLOD",
+   "credit": "Entur (Østfold kollektivtrafikk), NLOD",
+   "creditUrl": "https://developer.entur.org/",
+   "colours": {
+    "bus": "#E4002B"
+   },
+   "rt": {
+    "kind": "gtfsrt-tu",
+    "via": "relay",
+    "relay": "/raw/no-ost",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Fredrikstad as a 3D map with a video game look: buses move by their real-time delays from Entur's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Entur"
+  }
+ }
+}

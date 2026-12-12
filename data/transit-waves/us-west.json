@@ -1,0 +1,611 @@
+{
+ "wave": "us-west",
+ "raw": {
+  "us-vrt": {
+   "credit": "Valley Regional Transit",
+   "licence": "CC BY 3.0",
+   "every": 30000,
+   "url": "https://s3.amazonaws.com/etatransit.gtfs/valleyregionaltransit.etaspot.net/position_updates.pb"
+  },
+  "us-scmetro": {
+   "credit": "Santa Cruz METRO",
+   "licence": "CC BY 4.0",
+   "every": 30000,
+   "url": "https://rt.scmetro.org/gtfsrt/vehicles"
+  },
+  "us-bart": {
+   "credit": "BART Open Data",
+   "licence": "BART Developer License Agreement",
+   "every": 30000,
+   "url": "https://api.bart.gov/gtfsrt/tripupdate.aspx"
+  },
+  "us-soundtransit": {
+   "credit": "Sound Transit Open Transit Data",
+   "licence": "Sound Transit Open Transit Data Terms of Use",
+   "every": 30000,
+   "url": "https://feeds.soundtransit.org/vehicle_positions.pb"
+  },
+  "us-sbmtd": {
+   "credit": "Santa Barbara MTD",
+   "licence": "Santa Barbara MTD GTFS Terms and Conditions",
+   "every": 30000,
+   "url": "https://bustracker.sbmtd.gov/gtfsrt/vehicles"
+  },
+  "us-sta": {
+   "credit": "Spokane Transit Authority",
+   "licence": "Spokane Transit Developers Terms of Use",
+   "every": 30000,
+   "url": "https://gtfsbridge.spokanetransit.com/realtime/vehicle/VehiclePositions.pb"
+  },
+  "us-intercity": {
+   "credit": "Intercity Transit / Sound Transit Open Transit Data",
+   "licence": "Sound Transit Open Transit Data Terms of Use",
+   "every": 30000,
+   "url": "https://its.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=VehiclePosition"
+  },
+  "us-kitsap": {
+   "credit": "Kitsap Transit / Sound Transit Open Transit Data",
+   "licence": "Kitsap Transit Developer User Agreement (non-commercial)",
+   "every": 30000,
+   "url": "https://kttracker.com/gtfsrt/vehicles"
+  },
+  "us-commtrans": {
+   "credit": "Community Transit Open Data",
+   "licence": "Community Transit Open Data Terms of Use",
+   "every": 30000,
+   "url": "https://s3.amazonaws.com/commtrans-realtime-prod/vehiclepositions.pb"
+  },
+  "us-everett": {
+   "credit": "Everett Transit / Sound Transit Open Transit Data",
+   "licence": "Sound Transit Open Transit Data Terms of Use",
+   "every": 30000,
+   "url": "https://everett.mapstrat.com/current/gtfrealtime_VehiclePositions.bin"
+  }
+ },
+ "cities": {
+  "boise": {
+   "name": "Boise",
+   "tz": "America/Boise",
+   "page": "world",
+   "start": [
+    -116.2023,
+    43.615
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -116.33,
+     43.54
+    ],
+    [
+     -116.12,
+     43.68
+    ]
+   ],
+   "gtfs": "https://www.valleyregionaltransit.org/GTFS/vrt_transit1.zip",
+   "modes": [
+    3
+   ],
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+   "credit": "Valley Regional Transit, CC BY 3.0",
+   "creditUrl": "https://www.valleyregionaltransit.org/about-us/resources/",
+   "colours": {
+    "bus": "#253C80"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/us-vrt",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Boise as a 3D map with a video game look: Valley Regional Transit's buses move where they really are, live from VRT's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Valley Regional Transit"
+  },
+  "santa-cruz": {
+   "name": "Santa Cruz",
+   "tz": "America/Los_Angeles",
+   "page": "world",
+   "start": [
+    -122.0263,
+    36.9713
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -122.09,
+     36.94
+    ],
+    [
+     -121.88,
+     37.03
+    ]
+   ],
+   "gtfs": "https://developer.scmetro.org/gtfs.zip",
+   "modes": [
+    3
+   ],
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "Santa Cruz METRO, CC BY 4.0",
+   "creditUrl": "https://developer.scmetro.org/",
+   "colours": {
+    "bus": "#003D6B"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/us-scmetro",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Santa Cruz as a 3D map with a video game look: Santa Cruz METRO's buses move where they really are, live from METRO's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Santa Cruz METRO"
+  },
+  "san-francisco": {
+   "name": "San Francisco",
+   "tz": "America/Los_Angeles",
+   "page": "world",
+   "start": [
+    -122.4194,
+    37.7749
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -122.52,
+     37.7
+    ],
+    [
+     -122.37,
+     37.82
+    ]
+   ],
+   "gtfs": "https://www.bart.gov/dev/schedules/google_transit.zip",
+   "modes": [
+    1
+   ],
+   "licence": "BART Developer License Agreement",
+   "licenceUrl": "https://www.bart.gov/schedules/developers/developer-license-agreement",
+   "credit": "BART Open Data",
+   "creditUrl": "https://www.bart.gov/schedules/developers/gtfs-realtime",
+   "colours": {
+    "metro": "#0099D8"
+   },
+   "rt": {
+    "kind": "gtfsrt-tu",
+    "via": "relay",
+    "relay": "/raw/us-bart",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "San Francisco as a 3D map with a video game look: BART's trains move by their real-time delays, live from BART's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "BART",
+   "tunnels": true
+  },
+  "tacoma": {
+   "name": "Tacoma",
+   "tz": "America/Los_Angeles",
+   "page": "world",
+   "start": [
+    -122.4399,
+    47.2529
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -122.52,
+     47.19
+    ],
+    [
+     -122.38,
+     47.29
+    ]
+   ],
+   "gtfs": "https://feeds.soundtransit.org/schedule.zip",
+   "modes": [
+    0,
+    2,
+    3
+   ],
+   "licence": "Sound Transit Open Transit Data Terms of Use",
+   "licenceUrl": "https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use",
+   "credit": "Sound Transit Open Transit Data",
+   "creditUrl": "https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd",
+   "colours": {
+    "bus": "#FFB819",
+    "tram": "#F38B00",
+    "rail": "#9AB6D3"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/us-soundtransit",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Tacoma as a 3D map with a video game look: Sound Transit's T Line streetcars and Sounder trains move where they really are, live from Sound Transit's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Sound Transit"
+  },
+  "bellevue": {
+   "name": "Bellevue",
+   "tz": "America/Los_Angeles",
+   "page": "world",
+   "start": [
+    -122.2015,
+    47.6101
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -122.215,
+     47.56
+    ],
+    [
+     -122.1,
+     47.69
+    ]
+   ],
+   "gtfs": "https://feeds.soundtransit.org/schedule.zip",
+   "modes": [
+    0,
+    2,
+    3
+   ],
+   "licence": "Sound Transit Open Transit Data Terms of Use",
+   "licenceUrl": "https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use",
+   "credit": "Sound Transit Open Transit Data",
+   "creditUrl": "https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd",
+   "colours": {
+    "bus": "#FFB819",
+    "tram": "#007CAD",
+    "rail": "#9AB6D3"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/us-soundtransit",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Bellevue and Redmond as a 3D map with a video game look: Sound Transit's 2 Line light rail trains move where they really are, live from Sound Transit's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Sound Transit"
+  },
+  "santa-barbara": {
+   "name": "Santa Barbara",
+   "tz": "America/Los_Angeles",
+   "page": "world",
+   "start": [
+    -119.6982,
+    34.4208
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -119.9,
+     34.39
+    ],
+    [
+     -119.62,
+     34.47
+    ]
+   ],
+   "gtfs": "https://www.sbmtd.gov/google_transit/feed.zip",
+   "modes": [
+    3
+   ],
+   "licence": "Santa Barbara MTD GTFS Terms and Conditions",
+   "licenceUrl": "https://sbmtd.gov/gtfs/",
+   "credit": "Santa Barbara MTD",
+   "creditUrl": "https://sbmtd.gov/gtfs/",
+   "colours": {
+    "bus": "#0072BC"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/us-sbmtd",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Santa Barbara as a 3D map with a video game look: Santa Barbara MTD's buses move where they really are, live from MTD's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Santa Barbara MTD"
+  },
+  "spokane": {
+   "name": "Spokane",
+   "tz": "America/Los_Angeles",
+   "page": "world",
+   "start": [
+    -117.426,
+    47.6588
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -117.56,
+     47.58
+    ],
+    [
+     -117.2,
+     47.75
+    ]
+   ],
+   "gtfs": "https://www.spokanetransit.com/gtfs",
+   "modes": [
+    3
+   ],
+   "licence": "Spokane Transit Developers Terms of Use",
+   "licenceUrl": "https://www.spokanetransit.com/developers-terms-of-use/",
+   "credit": "Spokane Transit Authority",
+   "creditUrl": "https://www.spokanetransit.com/developers-terms-of-use/",
+   "colours": {
+    "bus": "#3155A6"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/us-sta",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Spokane as a 3D map with a video game look: Spokane Transit's buses and the City Line move where they really are, live from STA's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Spokane Transit"
+  },
+  "olympia": {
+   "name": "Olympia",
+   "tz": "America/Los_Angeles",
+   "page": "world",
+   "start": [
+    -122.9007,
+    47.0379
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -122.98,
+     46.97
+    ],
+    [
+     -122.74,
+     47.09
+    ]
+   ],
+   "gtfs": "https://its.rideralerts.com/InfoPoint/gtfs-zip.ashx",
+   "modes": [
+    3
+   ],
+   "licence": "Sound Transit Open Transit Data Terms of Use",
+   "licenceUrl": "https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use",
+   "credit": "Intercity Transit / Sound Transit Open Transit Data",
+   "creditUrl": "https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/otd-downloads",
+   "colours": {
+    "bus": "#005BAA"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/us-intercity",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Olympia as a 3D map with a video game look: Intercity Transit's buses move where they really are, live from Intercity Transit's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Intercity Transit"
+  },
+  "bremerton": {
+   "name": "Bremerton",
+   "tz": "America/Los_Angeles",
+   "page": "world",
+   "start": [
+    -122.6249,
+    47.5651
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -122.73,
+     47.5
+    ],
+    [
+     -122.58,
+     47.68
+    ]
+   ],
+   "gtfs": "https://pride.kitsaptransit.com/gtfs/google_transit.zip",
+   "modes": [
+    3
+   ],
+   "licence": "Kitsap Transit Developer User Agreement (non-commercial)",
+   "licenceUrl": "https://www.kitsaptransit.com/terms-and-conditions",
+   "credit": "Kitsap Transit / Sound Transit Open Transit Data",
+   "creditUrl": "https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/otd-downloads",
+   "colours": {
+    "bus": "#0070C0"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/us-kitsap",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Bremerton and Kitsap County as a 3D map with a video game look: Kitsap Transit's buses move where they really are, live from Kitsap Transit's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Kitsap Transit"
+  },
+  "lynnwood": {
+   "name": "Lynnwood",
+   "tz": "America/Los_Angeles",
+   "page": "world",
+   "start": [
+    -122.2948,
+    47.8154
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -122.39,
+     47.77
+    ],
+    [
+     -122.14,
+     47.93
+    ]
+   ],
+   "gtfs": "https://www.communitytransit.org/docs/default-source/open-data/gtfs/current.zip",
+   "modes": [
+    3
+   ],
+   "licence": "Community Transit Open Data Terms of Use",
+   "licenceUrl": "https://www.communitytransit.org/OpenData",
+   "credit": "Community Transit Open Data",
+   "creditUrl": "https://www.communitytransit.org/OpenData",
+   "colours": {
+    "bus": "#0070C0"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/us-commtrans",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Lynnwood and south Snohomish County as a 3D map with a video game look: Community Transit's Swift lines and buses move where they really are, live from Community Transit's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Community Transit"
+  },
+  "everett": {
+   "name": "Everett",
+   "tz": "America/Los_Angeles",
+   "page": "world",
+   "start": [
+    -122.2021,
+    47.979
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -122.31,
+     47.87
+    ],
+    [
+     -122.17,
+     48.02
+    ]
+   ],
+   "gtfs": "https://everett.mapstrat.com/current/google_transit.zip",
+   "modes": [
+    3
+   ],
+   "licence": "Sound Transit Open Transit Data Terms of Use",
+   "licenceUrl": "https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use",
+   "credit": "Everett Transit / Sound Transit Open Transit Data",
+   "creditUrl": "https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/otd-downloads",
+   "colours": {
+    "bus": "#0B5CAB"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/us-everett",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Everett as a 3D map with a video game look: Everett Transit's buses move where they really are, live from Everett Transit's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Everett Transit",
+   "noRouteColours": true
+  },
+  "oakland": {
+   "name": "Oakland",
+   "tz": "America/Los_Angeles",
+   "page": "world",
+   "start": [
+    -122.2712,
+    37.8044
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -122.33,
+     37.72
+    ],
+    [
+     -122.15,
+     37.91
+    ]
+   ],
+   "gtfs": "https://www.bart.gov/dev/schedules/google_transit.zip",
+   "modes": [
+    1
+   ],
+   "licence": "BART Developer License Agreement",
+   "licenceUrl": "https://www.bart.gov/schedules/developers/developer-license-agreement",
+   "credit": "BART Open Data",
+   "creditUrl": "https://www.bart.gov/schedules/developers/gtfs-realtime",
+   "colours": {
+    "metro": "#0099D8"
+   },
+   "rt": {
+    "kind": "gtfsrt-tu",
+    "via": "relay",
+    "relay": "/raw/us-bart",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Oakland and Berkeley as a 3D map with a video game look: BART's trains move by their real-time delays, live from BART's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "BART",
+   "tunnels": true
+  },
+  "watsonville": {
+   "name": "Watsonville",
+   "tz": "America/Los_Angeles",
+   "page": "world",
+   "start": [
+    -121.7569,
+    36.9102
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -121.84,
+     36.88
+    ],
+    [
+     -121.72,
+     36.95
+    ]
+   ],
+   "gtfs": "https://developer.scmetro.org/gtfs.zip",
+   "modes": [
+    3
+   ],
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "Santa Cruz METRO, CC BY 4.0",
+   "creditUrl": "https://developer.scmetro.org/",
+   "colours": {
+    "bus": "#003D6B"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/us-scmetro",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Watsonville as a 3D map with a video game look: Santa Cruz METRO's buses move where they really are, live from METRO's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Santa Cruz METRO"
+  }
+ }
+}
