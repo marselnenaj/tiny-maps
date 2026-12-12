@@ -431,5 +431,37 @@ relay.close();
   const none = await run(undefined, () => new Response("[]"));
   check("Krefeld page: no relay, nothing asked, the timetable at once", [none.got.length, none.out, none.none], [0, null, true]);
 }
+// VPS stability guards for 100+ worldwide live feeds: idle RAM eviction, global raw concurrency cap, per-IP cold wake cap
+{
+  let t = 1_700_000_000_000, inFlight = 0, peak = 0;
+  const resolvers = [];
+  const raw = createRailRelay({
+    origins: "https://maps.nenaj.at", sources: "fi", clock: () => t, tick: 1e9, quiet: true,
+    rawConc: 2, rawPerIp: 2, rawIdleMs: 300000,
+    fetch: () => new Promise((res) => { inFlight++; peak = Math.max(peak, inFlight); resolvers.push(() => { inFlight--; res(new Response(new Uint8Array([1, 2, 3]))); }); }),
+  });
+  const ask = (id, ip) => raw.handle(new Request("http://x/raw/" + id, { headers: { Origin: "https://maps.nenaj.at" } }), { remoteAddr: { hostname: ip } });
+  const p1 = ask("no-rut", "10.8.0.1"), p2 = ask("hr-zet", "10.8.0.2"), p3 = ask("de-vbb", "10.8.0.3");
+  await new Promise((r) => setTimeout(r, 20));
+  check("VPS guard: global raw concurrency capped at 2", [inFlight, peak], [2, 2]);
+  while (resolvers.length) resolvers.shift()();
+  const r1 = await p1, r2 = await p2, r3 = await p3;
+  check("VPS guard: first two succeed, third deferred while saturated", [r1.status, r2.status, r3.status], [200, 200, 503]);
+  // Per-IP cold wake cap: same IP can wake 2 cold feeds in a minute, 3rd cold feed is 429, while cached feed still 200
+  const w1 = ask("nl-ovapi", "10.8.1.9"), w2 = ask("it-atac", "10.8.1.9");
+  await new Promise((r) => setTimeout(r, 20));
+  while (resolvers.length) resolvers.shift()();
+  check("VPS guard: 1 IP wakes 2 cold feeds", [(await w1).status, (await w2).status], [200, 200]);
+  const w3 = await ask("us-mbta", "10.8.1.9");
+  check("VPS guard: 1 IP blocked from waking 3rd cold feed in same minute (429)", w3.status, 429);
+  const cached = await ask("no-rut", "10.8.1.9");
+  check("VPS guard: cached feed still served (200) even when cold-wake cap reached", cached.status, 200);
+  // Idle RAM eviction after rawIdleMs
+  check("VPS guard: cached bytes present before idle timeout", !!raw._raws["no-rut"].bytes, true);
+  t += 310000;
+  raw._step();
+  check("VPS guard: idle feed bytes evicted from RAM after 5 min", [raw._raws["no-rut"].bytes, raw._raws["no-rut"].gz, raw._raws["no-rut"].at], [null, null, 0]);
+  raw.close();
+}
 console.log(ok ? "all ok" : "FAILED");
 if (!ok) Deno.exit(1);

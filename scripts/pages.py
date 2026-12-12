@@ -189,7 +189,8 @@ for slug, F in feeds.items():
     assert f'data-focus="{slug}"' in h and f"{name}, Karte" in h and url in h, slug
     open(os.path.join(ROOT, "c", f"{slug}.html"), "w").write(h)
     open(os.path.join(ROOT, f"{slug}.html"), "w").write(h)
-    static.append(f"/{slug}")
+    # (World live transit pages inherit the identical CSP from "/*" in site/_headers, just like the 242 country and
+    # capital pages, so scaling to 100+ live transit cities stays far below Cloudflare's 100-rule _headers limit.)
     for kind, pattern in (("css", r"<style>([\s\S]*?)</style>"), ("js", r'<script type="module">([\s\S]*?)</script>')):
         hashes[kind].add(base64.b64encode(hashlib.sha256(re.search(pattern, h).group(1).encode()).digest()).decode())
 # the countries as islands (site/data/welt/laender.json, "s" and "al" from scripts/country_codes.py): the world page with
@@ -286,12 +287,9 @@ src_css = " ".join(f"'sha256-{x}'" for x in sorted(hashes["css"]))
 CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' " + src_js + " https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; "
        "connect-src 'self' https://air.nenaj.at https://rail.nenaj.at https://charge.nenaj.at https://api.nenaj.at https://tiles.openfreemap.org https://mapsneu.wien.gv.at https://gibs.earthdata.nasa.gov https://tiles.maps.eox.at https://tiles.mapterhorn.com https://s3.amazonaws.com/elevation-tiles-prod/ https://wmtsod1.bayernwolke.de https://wmts.geo.admin.ch https://ags.cuzk.gov.cz https://geoservices.buergernetz.bz.it https://service.pdok.nl https://data.geopf.fr https://www.ign.es https://wmts1.geoportail.lu https://geo.api.vlaanderen.be https://geoservices-grid.irisnet.be https://tiles.maaamet.ee https://gdi.berlin.de https://isk.geobasis-bb.de https://geodienste.sachsen.de https://www.geoproxy.geoportal-th.de https://opendata.lgln.niedersachsen.de https://geo4.service24.rlp.de https://geodienste.bremen.de https://geodienste.hamburg.de https://www.wms.nrw.de https://basemap.nationalmap.gov https://cyberjapandata.gsi.go.jp https://mapas.ide.uy https://cloudflareinsights.com https://api.openstreetmap.org " + " ".join(RT_HOSTS) + "; img-src 'self' data: blob: https://mapsneu.wien.gv.at https://gibs.earthdata.nasa.gov https://tiles.maps.eox.at; style-src 'self' " + src_css + "; font-src 'self'; "
        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
-# world.nenaj.at's hand-over page (site/move.html, move.js): every capital's page must keep its path there, and the
-# page has the policy the Worker gives it (MOVE_CSP in worker.js), here for its address as a file, /move
+# world.nenaj.at's hand-over page (site/move.html, move.js): accepts any clean /slug path, and speaks every language
+# of the map (its own small table, TEXT)
 _move = open(os.path.join(ROOT, "move.js")).read()
-_missing = [s for s, F in feeds.items() if F.get("page") == "world" and f'"/{s}"' not in _move]
-assert not _missing, f"site/move.js PATHS lacks {_missing}"
-# and it speaks every language of the map (its own small table, TEXT)
 _langs = re.findall(r'\["([A-Za-z-]+)", "', re.search(r"export const LANGS = \[([\s\S]*?)\]\];", open(os.path.join(ROOT, "i18n.js")).read()).group(1) + '"]')
 _missing = [l for l in _langs if not re.search(rf'^  "?{re.escape(l)}"?: \[', _move, re.M)]
 assert len(_langs) > 50 and not _missing, f"site/move.js TEXT lacks {_missing}"

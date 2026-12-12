@@ -1,10 +1,10 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261212151244";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261212151244";
-import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261212151244";
-import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261212151244";
-const V = "20261212151244"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261212152348";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261212152348";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261212152348";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261212152348";
+const V = "20261212152348"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "1bbbe7a7f515";
@@ -1355,12 +1355,15 @@ function buildLegend() {
     const live = Object.entries(FEEDS).filter(([, f]) => f.page === "world");
     if (!live.length) return;
     const regionOf = ([, f]) => {
-      const lon = f.start?.[0] ?? 0;
+      if (f.region) return f.region;
+      const lon = f.start?.[0] ?? 0, lat = f.start?.[1] ?? 0;
       if (lon < -25) return "Öffis in Amerika";
+      if (lon >= 105 && lat < -10) return "Öffis in Ozeanien";
+      if (lon >= -25 && lon < 55 && lat < 35) return "Öffis in Afrika";
       if (lon > 45) return "Öffis in Asien";
       return "Öffis in Europa";
     };
-    for (const region of ["Öffis in Europa", "Öffis in Amerika", "Öffis in Asien"]) {
+    for (const region of ["Öffis in Europa", "Öffis in Amerika", "Öffis in Asien", "Öffis in Ozeanien", "Öffis in Afrika"]) {
       const part = live.filter((e) => regionOf(e) === region).sort(([, a], [, b]) => placeName(a.name).localeCompare(placeName(b.name), LOCALE, { sensitivity: "base" }));
       if (!part.length) continue;
       const lh = document.createElement("li"); lh.className = "group is-live"; lh.textContent = tr(region);

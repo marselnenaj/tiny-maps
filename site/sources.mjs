@@ -193,6 +193,8 @@ export const SOURCES = [
     credit: "MARTA Open Data", when: ["city:atlanta"] },
   { id: "rapidkl", group: "oeffis", name: "Prasarana / data.gov.my", icon: "bus", href: "https://developer.data.gov.my/realtime-api/gtfs-realtime",
     what: "Öffis in Kuala Lumpur, live", lic: CC_BY, credit: "Prasarana / Malaysia Open Data (data.gov.my), CC BY 4.0", when: ["city:kuala-lumpur"] },
+  // >>> wave-sources (scripts/transit_registry.py)
+  // <<< wave-sources
   // (the train timetables: one row per feed of trains.sources at runtime, RAIL_FALLBACK before; and this one, the
   // whole set's own licence and list)
   { id: "rail-set", group: "oeffis", name: "SOURCES.txt", icon: "file-text", href: "/data/rail-eu/SOURCES.txt",

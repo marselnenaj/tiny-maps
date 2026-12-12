@@ -5,7 +5,7 @@
 // sends) and the settings beside them, and opens the same place on the new address, which adds them once (app.js,
 // "the move from world.nenaj.at"). Nothing is deleted here. Once handed over, a later visit just goes on; ?nochmal
 // hands over again (adding twice changes nothing: places already saved there are kept as they are).
-import { packBytes, toBase64url, clean } from "./favpack.mjs?v=20261206015553";
+import { packBytes, toBase64url, clean } from "./favpack.mjs?v=20261212152348";
 
 // (run on your own computer, local/serve.mjs names its addresses on the page)
 const MAPS = document.documentElement.dataset.maps || "https://maps.nenaj.at";
@@ -22,7 +22,7 @@ const q = new URLSearchParams(location.search);
 // capital's page sent it here (site/boot.js)
 const from = (q.get("von") || location.pathname).replace(/\/+$/, "").toLowerCase();
 const again = q.has("nochmal");
-const path = PATHS.includes(from) && from !== "/welt" ? from : "/";
+const path = /^\/[a-z0-9-]+$/.test(from) && from !== "/welt" && from !== "/world" ? from : "/";
 // (the rest of the query as it was written: ?lang=en, ?test). von=world goes along every time: the Worker of before
 // answered maps.nenaj.at with a lasting redirect to world.nenaj.at that browsers keep, so the plain address could
 // send a browser that had it straight back here; with von the address is another one (app.js takes it out again)

@@ -261,7 +261,9 @@ function row(s) {
   const main = el("div", "src-main");
   const a = linkOut("src-link", s.href, null);
   const name = txt("span", "src-name", s.name); name.dir = "auto";
-  const what = txt("span", "src-what", t(s.what));
+  const mLive = typeof s.what === "string" && /^Öffis in (.+), live$/.exec(s.what);
+  const whatText = mLive ? (t(s.what) !== s.what ? t(s.what) : t("Öffis in {city}, live", { city: mLive[1] })) : t(s.what);
+  const what = txt("span", "src-what", whatText);
   a.prepend(name, what);
   // (the credit word for word, never translated: only OpenStreetMap's is said in the reader's language, as it asks)
   const credit = s.creditKey ? "©︎ " + t(s.creditKey) : s.logo ? null : s.credit;

@@ -197,24 +197,14 @@ class Site:
         open(os.path.join(base, "llms.txt"), "w").write(txt)
 
 
+_FEEDS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site", "data", "feeds.json")))
 # the interactive maps themselves, listed first in every llms.txt
 MAPS = [("Welt / World", "https://maps.nenaj.at/", "the whole world, opening over the visitor's country; in Austria every place, routes; picked countries become one island"),
         ("Wien / Vienna", "https://maps.nenaj.at/wien", "Vienna with live departures and public transport trips")] + [
         (n, f"https://maps.nenaj.at/{s}", f"{n} with all its places") for s, n in (("graz", "Graz"), ("linz", "Linz"), ("salzburg", "Salzburg"),
         ("innsbruck", "Innsbruck"), ("klagenfurt", "Klagenfurt"), ("stpoelten", "St. Pölten"), ("bregenz", "Bregenz"), ("eisenstadt", "Eisenstadt"))] + [
-        (n, f"https://maps.nenaj.at/{s}", d) for s, n, d in (("helsinki", "Helsinki", "Helsinki's trams, metro, local trains and buses live from HSL's open data"),
-        ("oslo", "Oslo", "Oslo's T-bane, trams and buses by their real-time delays from Entur"), ("london", "London", "central London's buses by TfL's live arrival predictions"),
-        ("zagreb", "Zagreb", "Zagreb's trams and buses live from ZET's open data"),
-        ("krefeld", "Krefeld", "Krefeld's trams and buses by their real-time delays from Transitous, else by the timetable"),
-        ("berlin", "Berlin", "Berlin's U-Bahn, S-Bahn, trams and buses by their real-time delays from VBB's open data"),
-        ("amsterdam", "Amsterdam", "Amsterdam's trams, metro, trains and buses live from OVapi's open data"),
-        ("rom", "Rom", "Rome's trams, metro and buses live from Roma Mobilità's open data"),
-        ("boston", "Boston", "Boston's T subway, Green Line, commuter rail and buses live from MBTA's open data"),
-        ("philadelphia", "Philadelphia", "Philadelphia's subways, trolleys and buses live from SEPTA's open data"),
-        ("denver", "Denver", "Denver's light rail, commuter trains and buses live from RTD's open data"),
-        ("seattle", "Seattle", "Seattle's buses and streetcars live from King County Metro's open data"),
-        ("atlanta", "Atlanta", "Atlanta's buses, streetcars and trains live from MARTA's open data"),
-        ("kuala-lumpur", "Kuala Lumpur", "Kuala Lumpur's Rapid KL buses live from Malaysia's open data"))]
+        (F["name"], f"https://maps.nenaj.at/{s}", F.get("desc", f"{F['name']} with live public transport"))
+        for s, F in _FEEDS.items() if F.get("page") == "world"]
 
 
 def kind_label(lang, cat):
