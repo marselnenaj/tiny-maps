@@ -1,13 +1,13 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261209010526";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261209010526";
-import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261209010526";
-import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261209010526";
-const V = "20261209010526"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261212151244";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261212151244";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261212151244";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261212151244";
+const V = "20261212151244"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "9cae75ae9072";
+const DV = "1bbbe7a7f515";
 // this device was here before this visit (a service worker from an earlier visit, or a setting of the map): what's new
 // after an update is never shown on a first visit (site/neu.mjs). Read before the page writes anything of its own
 const BEEN_HERE = (() => { try { return !!navigator.serviceWorker?.controller || Object.keys(localStorage).some((k) => k.startsWith("tv-")); } catch { return false; } })();
@@ -13664,9 +13664,9 @@ const metered = () => saveData() || navigator.connection?.type === "cellular" ||
 // two. Flying along it stays: there the map's zoom is the camera's distance to the aircraft)
 let miniNear = false;
 const miniHere = () => {
-  if (!WORLD || flying) return true;
+  if (!WORLD || flying || !mini) return true;
   const c = map.getCenter(), z = map.getZoom();
-  const sharp = mini ? mini.sharp(c.lng, c.lat) : AT_AREA ? inRing([c.lng, c.lat], AT_AREA.coordinates[0]) : c.lng > AT_BOX[0][0] && c.lng < AT_BOX[1][0] && c.lat > AT_BOX[0][1] && c.lat < AT_BOX[1][1];
+  const sharp = mini.sharp(c.lng, c.lat);
   if (sharp || z < 13.5) miniNear = false;
   else if (z > 14.5) miniNear = true;
   return !miniNear;
@@ -13694,7 +13694,7 @@ function miniCredits(s = miniSrc) {
     natLinks.set(r.id, a);
   }
   for (const [id, a] of natLinks) a.hidden = !nat.some((r) => r.id === id);
-  const line = ["\u00A9\uFE0E OpenStreetMap", s.at ? `Datenquelle: basemap.at${s.wien ? ", Stadt Wien" : ""}` : "", ...nat.map((r) => r.credit), s.s2 ? "EOxCloudless 2016" : "", s.bm ? "NASA Blue Marble" : "", s.dem ? "Terrain Tiles" : ""].filter(Boolean).join(" \u00B7 ");
+  const line = ["\u00A9\uFE0E OpenStreetMap", s.at ? `Datenquelle: basemap.at${s.wien ? ", Stadt Wien" : ""}` : "", ...nat.map((r) => r.credit), s.s2 ? "EOxCloudless 2016" : "", s.bm ? "NASA Blue Marble" : "", s.dem ? "\u00A9\uFE0E Mapterhorn" : ""].filter(Boolean).join(" \u00B7 ");
   document.body.style.setProperty("--mini-credit", JSON.stringify(line));
   const c = document.querySelector(".mini-compact");
   if (c) c.textContent = line;
@@ -13752,7 +13752,7 @@ const LOOKS = {
 // the look chosen in the settings, and the one the map shows here and now (a photo look steps back for the game map
 // close up where no sharp photos are, see miniHere)
 const lookChosen = () => { const v = UNDERLAY_MODE ? "" : localStorage.getItem("tv-look"); return Object.hasOwn(LOOKS, v) ? v : "spiel"; };
-const lookWanted = () => { const id = lookChosen(); return LOOKS[id].photo && !miniHere() ? "spiel" : id; };
+const lookWanted = () => { const id = lookChosen(); return id === "mini" && !miniHere() ? "spiel" : id; };
 const lookOn = () => Object.keys(LOOKS).find((id) => LOOKS[id].on?.on) || "spiel";
 // (the look that has the map's layers in hand, or null: the game map)
 const lookNow = () => LOOKS[lookOn()].on || null;

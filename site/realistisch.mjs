@@ -575,8 +575,13 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
   const state = { on: false, fly: false, view: null, cool, sun: { el: 45, az: 180 }, hour: hourOf(45), lit: 1, trees: 0, terrain: false, lift: 0 };
   const trees = makeTrees(map, { tier: () => (low() ? "eco" : tier()), state });
   // the roofs wear the photo from above (see makeRoofs): not in the cab or beside a vehicle, not while flying along,
-  // not to save power; and only while lids are on the screen
-  const keyed = () => !state.fly && state.view !== "ego" && state.view !== "side" && !low();
+  // not to save power, and only where sharp orthophotos exist (Austria); outside Austria use crisp tile/slate roofs
+  const inAt = () => {
+    if (!world) return true;
+    const c = map.getCenter();
+    return c.lng > AT[0] && c.lng < AT[2] && c.lat > AT[1] && c.lat < AT[3];
+  };
+  const keyed = () => !state.fly && state.view !== "ego" && state.view !== "side" && !low() && inAt();
   const shown = (id) => map.getLayer(id) && (map.getLayoutProperty(id, "visibility") || "visible") === "visible";
   const roofsPass = makeRoofs(map, { state, keyedNow: () => state.on && keyed() && map.getZoom() >= 13.6 && Object.keys(HOUSES).some((id) => shown(capOf(id))) });
   let sky0, light0, demMax = 0, timer = 0, lidsKeyed = null, litDone = null;
@@ -809,7 +814,8 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     const z = map.getZoom(), b = map.getBounds(), over = (r) => b.getEast() > r[0] && b.getWest() < r[2] && b.getNorth() > r[1] && b.getSouth() < r[3];
     tell({ at: !world || (z >= 7.9 && over(AT)), wien: !single && z >= WIEN_FROM && over(WB), s2: world && (!!state.fly || z >= 5.5), bm: world && !state.fly && z < 7.2, nat: [],
       dem: state.terrain });
-    syncHouses();
+    if (lidsKeyed !== keyed()) restyle();
+    else syncHouses();
   };
 
   // (more of the map's landcover tiles arrived: the woods and parks get their trees)
