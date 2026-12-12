@@ -8,7 +8,7 @@ const SRC = "world-gtfs-veh";
 const L_DOT = "wveh-dot";
 const L_LBL = "wveh-lbl";
 const MIN_Z = 13.5;
-const POLL_MS = 15000;
+const POLL_MS = 20000;
 
 export function startWorldVehicles(map, { active, onTap } = {}) {
   let running = false;
@@ -117,7 +117,7 @@ export function startWorldVehicles(map, { active, onTap } = {}) {
     setVis(true);
 
     const b = map.getBounds();
-    const limit = innerWidth <= 640 ? 55 : 95;
+    const limit = 90;
     ac?.abort();
     ac = new AbortController();
     const fc = await vehiclesInBbox([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], { limit, signal: ac.signal });

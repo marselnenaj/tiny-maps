@@ -5,7 +5,7 @@
 // single retry on transient rolling-deploy 404/502/503 responses.
 
 export const GTFS_BASE = "https://prod.cuzimmartin.dev/api/gtfs";
-export const GTFS_CREDIT = "cuzimmartin.dev (Global GTFS)";
+export const GTFS_CREDIT = "@martiinhier (cuzimmartin.dev)";
 
 const cache = new Map(); // key -> { exp, val }
 const inflight = new Map(); // key -> Promise
@@ -262,9 +262,13 @@ export async function rentalsNear(lat, lon, { radius = 700, signal = null } = {}
 
 /* ---------- 3. Worldwide Live Transit Vehicles in Viewport BBox ---------- */
 export async function vehiclesInBbox(bbox, { limit = 90, signal = null } = {}) {
-  const [w, s, e, n] = bbox;
-  const q = `${w.toFixed(3)},${s.toFixed(3)},${e.toFixed(3)},${n.toFixed(3)}`;
-  const res = await fetchJson(`/vehicles?bbox=${q}&limit=${limit}&format=geojson`, { ttl: 10000, signal });
+  // Snap outward to a 0.01 deg (~1 km) grid with a fixed limit so concurrent visitors share upstream Redis cache keys
+  const w = (Math.floor(bbox[0] * 100) / 100).toFixed(2);
+  const s = (Math.floor(bbox[1] * 100) / 100).toFixed(2);
+  const e = (Math.ceil(bbox[2] * 100) / 100).toFixed(2);
+  const n = (Math.ceil(bbox[3] * 100) / 100).toFixed(2);
+  const q = `${w},${s},${e},${n}`;
+  const res = await fetchJson(`/vehicles?bbox=${q}&limit=${limit}&format=geojson`, { ttl: 15000, signal });
   if (!res || !Array.isArray(res.features)) return null;
   return res;
 }

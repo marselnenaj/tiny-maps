@@ -114,9 +114,9 @@ export const SOURCES = [
   // (FOSSGIS's Valhalla server, valhalla1.openstreetmap.de, through worker.js /api/route: docs/api-relay.md)
   { id: "valhalla", group: "routen", name: "FOSSGIS Valhalla", icon: "route", href: "https://github.com/valhalla/valhalla",
     what: "Fuß- und Rollstuhlrouten und Tempolimits", lic: ODBL, credit: null, when: ["route"] },
-  { id: "gtfs-global", group: "oeffis", name: "Global GTFS (cuzimmartin.dev)", short: "cuzimmartin.dev", icon: "tram-front",
-    href: "https://prod.cuzimmartin.dev/", what: "Weltweite Abfahrten, Live-Öffis, Öffi-Routen und Leihräder",
-    lic: null, credit: null, when: ["world"] },
+  { id: "gtfs-global", group: "oeffis", name: "@martiinhier (cuzimmartin.dev)", short: "@martiinhier", icon: "tram-front",
+    href: "https://x.com/martiinhier", what: "Weltweite Abfahrten, Live-Öffis, Öffi-Routen und Leihräder",
+    lic: null, credit: "@martiinhier · prod.cuzimmartin.dev", when: ["world"] },
   // (GeoSphere's Data Hub asks for exactly this credit, data.hub.geosphere.at/de/legal; eHYD's metadata for
   // "Datenquelle: ehyd.gv.at" linked to ehyd.gv.at; docs/live-at.md)
   { id: "geosphere", group: "karte", name: "GeoSphere Austria", icon: "triangle-alert", href: "https://data.hub.geosphere.at/",

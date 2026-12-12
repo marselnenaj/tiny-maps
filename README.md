@@ -391,6 +391,10 @@ the ones behind the current view first (the list is [`site/sources.mjs`](site/so
   timetables without their own are matched onto OpenStreetMap's railways with
   [pfaedle](https://github.com/ad-freiburg/pfaedle) (the courses © OpenStreetMap contributors, ODbL; the built files
   under the ODbL). Each build lists its sources in `SOURCES.txt` beside the data; see `docs/trains-europe.md`.
+- Worldwide live transit departures, live vehicles (outside local rail-snapped feeds), transit routing outside Austria,
+  and bike/e-scooter/moped sharing (GBFS): [`prod.cuzimmartin.dev`](https://prod.cuzimmartin.dev/) by
+  [@martiinhier](https://x.com/martiinhier) (polite client-side TTL caching, debouncing, and grid-snapped queries so
+  concurrent visitors share upstream Redis cache entries; see [docs/upstream-limits.md](docs/upstream-limits.md)).
 - Aircraft: positions from [adsb.fi](https://adsb.fi) open data (personal, non-commercial use) and
   [adsb.lol](https://adsb.lol) (ODbL); routes and aircraft data from
   [vradarserver/standing-data](https://github.com/vradarserver/standing-data) (CC0) and routes learnt from adsb.lol's
