@@ -4,8 +4,8 @@
    and the minimap on a computer, a sheet from below on a phone. Opaque in the sheets' colour, so no blip shows through.
    No word is ever split: hyphens manual, overflow-wrap normal (an address in a credit may break at its slashes) */
 .src { --font-read: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --src-sheet: rgb(9 15 26); --src-fill: rgb(255 255 255 / .06); --src-hover: rgb(255 255 255 / .06); --src-press: rgb(255 255 255 / .12);
-  --src-sep: rgb(255 255 255 / .08); --src-dim: #AEBBCD; --src-keycap: rgb(255 255 255 / .25); --src-action: #FF3D8F; --src-action-ink: #0A121E;
+  --src-sheet: var(--hud-opaque, rgb(9 15 26)); --src-fill: rgb(255 255 255 / .06); --src-hover: rgb(255 255 255 / .06); --src-press: rgb(255 255 255 / .12);
+  --src-sep: rgb(255 255 255 / .08); --src-dim: var(--dim, #AEBBCD); --src-keycap: rgb(255 255 255 / .25); --src-action: var(--route, #FF3D8F); --src-action-ink: #fff;
   /* (beside the legend and the minimap, over the footer; with larger text the panel is zoomed as a whole, so its
      place is given in unzoomed lengths divided by the zoom, --src-k) */
   --src-k: 1; --src-left: calc(var(--edge-l) + var(--radar-w) + 12px);
@@ -31,7 +31,7 @@
 
 /* everything under the head scrolls in one piece; a fade of 48 px at the bottom edge */
 .src-body { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 0 16px 48px; }
-.src::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 48px; background: linear-gradient(rgb(9 15 26 / 0), var(--src-sheet)); pointer-events: none; }
+.src::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 48px; background: linear-gradient(transparent, var(--src-sheet)); pointer-events: none; }
 
 /* the thank-you */
 .src-thanks { flex: none; display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 10px; background: var(--src-fill); }
@@ -56,7 +56,7 @@
 .src-tab { min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 8px; border: 0; border-radius: 6px; background: none; color: var(--fg);
   font: 600 15px/1.2 var(--font-ui); letter-spacing: .02em; cursor: pointer; }
 .src-tab-n { color: var(--src-dim); font-variant-numeric: tabular-nums; }
-.src-tab[aria-selected="true"] { background: #fff; color: var(--ink); }
+.src-tab[aria-selected="true"] { background: var(--fg); color: var(--ink); }
 .src-tab[aria-selected="true"] .src-tab-n { color: var(--ink); }
 @media (hover: hover) { .src-tab:not([aria-selected="true"]):hover { background: var(--src-hover); } }
 .src-panel { display: flex; flex-direction: column; gap: 12px; }
@@ -84,11 +84,11 @@
 @media (hover: hover) {
   .src-row:hover { background: var(--src-hover); }
   .src-link:hover .src-name { text-decoration: underline; text-underline-offset: 3px; }
-  .src-chip:hover > span:first-child { border-color: #fff; }
+  .src-chip:hover > span:first-child { border-color: var(--fg); }
 }
 .src-row:active { background: var(--src-press); }
 /* the keyboard's ring: white, 2 px, 2 px away, round the text block or the chip */
-.src :is(a, button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: none; }
+.src :is(a, button):focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; box-shadow: none; }
 .src-list :is(a, button):focus-visible, .src-grp-btn:focus-visible { outline-offset: -2px; }
 
 /* a group under "Alle": its head, folded; open, its rows under a line */
@@ -122,7 +122,7 @@
 .src-links a { display: inline-flex; align-items: center; min-height: 44px; font: 400 15px/1.3 var(--font-read); color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
 
 /* the footer's button stays in the action colour while the panel is open */
-.sources-open #creditToggle { background: var(--route); }
+.sources-open #creditToggle { background: var(--hot); color: var(--ink); }
 .navigating .src, .view-only .src, .photo-mode .src { display: none !important; }
 /* larger text, chosen in the settings: the panel grows as a whole, as the others */
 body[data-text="l"] .src { zoom: 1.15; --src-k: 1.15; }
@@ -141,9 +141,9 @@ body[data-text="xl"] .src { zoom: 1.3; --src-k: 1.3; }
 
 @media (max-width: 640px) {
   .src { left: 0; right: 0; top: auto; bottom: 0; width: auto; z-index: 5; height: 62%; max-height: var(--sheet-full); padding-bottom: env(safe-area-inset-bottom, 0px);
-    border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); }
+    border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 var(--src-sheet); }
   .src.expanded { height: var(--sheet-full); }
-  .src::before { content: ""; display: block; flex: none; width: 40px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: rgb(255 255 255 / .25); }
+  .src::before { content: ""; display: block; flex: none; width: 40px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: color-mix(in srgb, var(--fg) 25%, transparent); }
   .src::after { bottom: env(safe-area-inset-bottom, 0px); }
   .src-head { min-height: 52px; padding: 0 8px 0 16px; }
   .src-body { padding-bottom: 56px; }
@@ -155,4 +155,10 @@ body[data-text="xl"] .src { zoom: 1.3; --src-k: 1.3; }
   body.sources-open:not(.card-open):not(.trip-open) :is(.foot, .where, .credit) { display: none; }
   body.sources-open:not(.card-open):not(.trip-open):not(.navigating):not(.riding):not(.view-only) .controls > :not(#mode):not(#findBtn):not(#nearBtn):not(#plan):not(#locate),
   body.sources-full:not(.card-open):not(.trip-open):not(.navigating):not(.riding):not(.view-only) .controls { display: none; }
+}
+body.look-pixel .src { --src-action-ink: #241C2C; }
+body.look-pixel.sources-open #creditToggle { color: #241C2C; }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .src {
+  --src-fill: rgb(30 30 28 / .06); --src-hover: rgb(30 30 28 / .08); --src-press: rgb(30 30 28 / .14);
+  --src-sep: rgb(30 30 28 / .14); --src-keycap: rgb(30 30 28 / .24);
 }

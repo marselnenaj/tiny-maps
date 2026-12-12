@@ -45,10 +45,10 @@
 .legal-own:hover { color: var(--fg); }
 .legal-own[hidden], .legal-foot:has(.legal-own[hidden]) { display: none; }
 @media (max-width: 640px) {
-  .legal { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: var(--sheet-full); border-radius: 14px 14px 0 0; background: rgb(9 15 26);
-    box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .legal { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: var(--sheet-full); border-radius: 14px 14px 0 0; background: var(--hud-opaque, rgb(9 15 26));
+    box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 var(--hud-opaque, rgb(9 15 26)); padding-bottom: env(safe-area-inset-bottom, 0px); }
   .legal-head { padding: 0 8px 0 16px; min-height: 52px; }
-  .legal-head::before { content: ""; position: absolute; left: 50%; top: 8px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: rgb(255 255 255 / .25); }
+  .legal-head::before { content: ""; position: absolute; left: 50%; top: 8px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 25%, transparent); }
   .legal-head { position: relative; padding-top: 16px; }
   .legal-x { width: 44px; height: 44px; }
   .legal-tabs { margin: 4px 16px 0; }
@@ -58,3 +58,7 @@
 }
 body[data-text="l"] .legal { zoom: 1.15; --tz: 1.15; }
 body[data-text="xl"] .legal { zoom: 1.3; --tz: 1.3; }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .legal {
+  --legal-note: var(--dim); --legal-link: var(--route); --legal-surface: rgb(30 30 28 / .06); --legal-sep: rgb(30 30 28 / .14);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .legal-tab:not([aria-current]):hover { background: rgb(30 30 28 / .08); }

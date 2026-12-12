@@ -14057,7 +14057,7 @@ onViewIdle(loadChurches);
    Hofburg and the government's buildings in Wien, from city zoom, in 3D, with or without the detailed
    buildings. Each model is loaded once it comes into view and takes the place of its plain blocks ---------- */
 function maybeLandmarks() {
-  if (landmarks || lmLoading || WORLD || map.getZoom() < 13 || !inWien(map.getCenter().toArray())) return;
+  if (landmarks || lmLoading || map.getZoom() < 13 || !inWien(map.getCenter().toArray())) return;
   lmLoading = true;
   import(`./landmarks.mjs?v=${V}`).then((m) => {
     landmarks = m.startLandmarks(map, maplibregl, {

@@ -4,11 +4,11 @@
 /* (on a computer beside the camera buttons at the right, as a station's card: the legend and the minimap keep the left) */
 .explored { --lamp: #FFCF5A; position: absolute; right: calc(var(--edge-r) + 52px); top: var(--top); z-index: 5; width: 380px;
   max-height: calc(100% - var(--top) - 64px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px;
-  padding: 4px 16px 16px; background: rgb(9 15 26); color: var(--fg); font-family: var(--font-ui); box-shadow: 0 12px 40px rgb(5 8 13 / .55);
+  padding: 4px 16px 16px; background: var(--hud-opaque, rgb(9 15 26)); color: var(--fg); font-family: var(--font-ui); box-shadow: 0 12px 40px rgb(5 8 13 / .55);
   overflow-wrap: normal; word-break: normal; hyphens: manual; }
 .explored[hidden] { display: none; }
 .ex-grip { align-self: stretch; height: 20px; margin: 0 -16px -4px; padding: 0; border: 0; background: none; cursor: pointer; touch-action: none; }
-.ex-grip::before { content: ""; display: block; width: 40px; height: 4px; margin: 8px auto; border-radius: 2px; background: rgb(255 255 255 / .25); }
+.ex-grip::before { content: ""; display: block; width: 40px; height: 4px; margin: 8px auto; border-radius: 2px; background: color-mix(in srgb, var(--fg) 25%, transparent); }
 .ex-peek { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; cursor: pointer; }
 .ex-place { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ex-kind { font-size: 15px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
@@ -74,18 +74,18 @@ body.photo-mode .explored { display: none; }
 /* while the view is open the place label at the bottom right steps aside for the panel on a phone */
 @media (max-width: 640px) {
   .explored { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 72%; padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));
-    border-radius: 14px 14px 0 0; box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); will-change: transform; }
+    border-radius: 14px 14px 0 0; box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 var(--hud-opaque, rgb(9 15 26)); will-change: transform; }
   body.explored-on .where, body.explored-on .bezirk { visibility: hidden; }
 }
 
 /* the first time: what it is, and the one question */
 .ex-shade { position: fixed; inset: 0; z-index: 19; background: rgb(5 8 13 / .45); }
 .ex-sheet { position: fixed; left: 50%; top: 50%; translate: -50% -50%; z-index: 20; width: min(420px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto;
-  display: flex; flex-direction: column; gap: 16px; padding: 16px; background: rgb(9 15 26); color: var(--fg); font-family: var(--font-ui);
+  display: flex; flex-direction: column; gap: 16px; padding: 16px; background: var(--hud-opaque, rgb(9 15 26)); color: var(--fg); font-family: var(--font-ui);
   box-shadow: 0 12px 40px rgb(5 8 13 / .55); overflow-wrap: normal; word-break: normal; hyphens: manual; }
 .ex-sgrip { display: none; }
 .ex-pic { position: relative; height: 150px; flex: none; border-radius: 6px; background: #1B2538 url(/icons/explored-fog.webp) center / cover no-repeat; }
-.ex-pic span { position: absolute; left: 12px; bottom: 12px; padding: 4px 8px; background: rgb(9 15 26 / .82); font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.ex-pic span { position: absolute; left: 12px; bottom: 12px; padding: 4px 8px; background: rgb(9 15 26 / .82); color: #F5F8FC; font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .ex-sheet h2 { margin: 0; font-size: 30px; line-height: 1.05; font-weight: 700; }
 .ex-lead { margin: 0; font: 400 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #B7C3D3; }
 .ex-points { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font: 400 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -98,7 +98,7 @@ body.photo-mode .explored { display: none; }
 .ex-small { margin: -8px 0 0; font: 400 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #B7C3D3; text-align: center; }
 @media (max-width: 640px) {
   .ex-sheet { left: 0; right: 0; top: auto; bottom: 0; translate: none; width: auto; max-height: 92%; padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)); border-radius: 14px 14px 0 0; }
-  .ex-sgrip { display: block; flex: none; width: 40px; height: 4px; margin: 8px auto -4px; border-radius: 2px; background: rgb(255 255 255 / .25); }
+  .ex-sgrip { display: block; flex: none; width: 40px; height: 4px; margin: 8px auto -4px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 25%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) { .ex-bar i { transition: none; } }
 
@@ -111,3 +111,10 @@ body.photo-mode .explored { display: none; }
 .explored:lang(ja), .ex-sheet:lang(ja), #grpExplored:lang(ja) { word-break: auto-phrase; }
 .explored:lang(ko), .ex-sheet:lang(ko) { word-break: keep-all; }
 .ex-sheet .ex-src { margin: -4px 0 0; font-size: 14px; text-align: start; }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .explored { --lamp: #9A5500; }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.ex-bar, .ex-track) { background: rgb(30 30 28 / .16); }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.ex-head button:not(.ex-close), .ex-tile, .ex-own, .ex-list li.is-here, .ex-badge.is-next, .ex-file button) { background: rgb(30 30 28 / .07); }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .ex-file button:hover { background: rgb(30 30 28 / .14); }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .ex-badge:not(.is-next) { background: rgb(154 85 0 / .14); }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .ex-badge:not(.is-next) b { color: #FFFFFF; }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .ex-points li::before { background: #157347; }

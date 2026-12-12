@@ -52,9 +52,9 @@ void main() {
   // Spiel-Look: harmonize landmark stone and roofs with the map's cool light-slate houses (#AEBACB..#9FAFC4) so they
   // stand out by their architecture rather than dark grey blocks
   if (u_spiel > 0.5) {
-    if (v_mat == 0 || v_mat == 1 || v_mat == 7 || v_mat == 9 || v_mat == 10 || v_mat == 14) c = mix(c, vec3(0.76, 0.81, 0.87), 0.72);
-    else if (v_mat == 2 || v_mat == 13 || v_mat == 15) c = mix(c, vec3(0.62, 0.68, 0.77), 0.78);
-    else if (v_mat == 3) c = mix(c, vec3(0.56, 0.72, 0.70), 0.45);
+    if (v_mat == 0 || v_mat == 1 || v_mat == 7 || v_mat == 9 || v_mat == 10 || v_mat == 14) c = mix(c, vec3(0.84, 0.87, 0.91), 0.24);
+    else if (v_mat == 2 || v_mat == 13 || v_mat == 15) c = mix(c, vec3(0.56, 0.63, 0.72), 0.25);
+    else if (v_mat == 3) c = mix(c, vec3(0.42, 0.74, 0.68), 0.22);
   }
   float winLit = 0.0, glassMask = 0.0;
   if (v_mat == 1 && wall) {

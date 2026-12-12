@@ -21,7 +21,7 @@ body:is(.flying, .riding) .warn-pill { display: none; }
 }
 
 /* the sheets: as the charger's own (charging.css), at the top middle; a sheet at the bottom on a phone */
-.at-sheet { position: absolute; left: 50%; transform: translateX(-50%); top: var(--top); z-index: 9; width: min(420px, calc(100% - 140px)); max-height: calc(100% - var(--top) - 24px); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px; background: rgb(9 15 26); color: var(--fg); box-shadow: 0 12px 40px rgb(5 8 13 / .55); font-family: var(--font-ui); }
+.at-sheet { position: absolute; left: 50%; transform: translateX(-50%); top: var(--top); z-index: 9; width: min(420px, calc(100% - 140px)); max-height: calc(100% - var(--top) - 24px); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px; background: var(--hud-opaque, rgb(9 15 26)); color: var(--fg); box-shadow: 0 12px 40px rgb(5 8 13 / .55); font-family: var(--font-ui); }
 .at-sheet[hidden] { display: none; }
 .at-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .at-head > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -62,5 +62,8 @@ body:is(.flying, .riding) .warn-pill { display: none; }
 .trip-warn:hover span { text-decoration: underline; }
 
 @media (max-width: 640px) {
-  .at-sheet { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: auto; max-height: calc(100% - 70px - env(safe-area-inset-top, 0px)); border-radius: 14px 14px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); }
+  .at-sheet { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: auto; max-height: calc(100% - 70px - env(safe-area-inset-top, 0px)); border-radius: 14px 14px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 var(--hud-opaque, rgb(9 15 26)); }
 }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .at-warn,
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .at-state { background: rgb(30 30 28 / .06); }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .at-dot { box-shadow: 0 0 0 2px var(--hud-solid), 0 0 0 4px rgb(30 30 28 / .2); }

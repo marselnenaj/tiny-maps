@@ -50,19 +50,19 @@
 .vs-hint { margin: 0; color: #B7C3D3; font: 400 13px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .vs-answers { display: flex; gap: 8px; }
 .vs-answers button { flex: 1 1 0; max-width: 160px; min-width: 0; min-height: 44px; padding: 0 8px; white-space: nowrap; border: 0; background: rgb(255 255 255 / .1); color: var(--fg); font: 700 17px/1 var(--font-ui); letter-spacing: .02em; }
-.vs-answers button[data-answer="yes"] { background: var(--route); color: #0A121E; }
+.vs-answers button[data-answer="yes"] { background: var(--route); color: var(--ink); }
 .vs-talk.is-speaking .vs-answers { padding-left: 48px; }
 @media (max-width: 400px) { .vs-talk.is-speaking .vs-answers { padding-left: 0; } }
 .vs-talk.is-done .vs-q { font-size: 16px; }
 #findList .vs-num { flex: none; min-width: 28px; height: 28px; margin-left: 8px; padding: 0 8px; display: grid; place-items: center; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--route); color: var(--fg); font: 700 15px/1 var(--font-ui); }
 #findList .vs-chosen { background: rgb(255 63 155 / .16); }
-#findList .vs-chosen .vs-num { background: var(--route); color: #0A121E; }
+#findList .vs-chosen .vs-num { background: var(--route); color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .vs-speaker i, .vs-talk.is-thinking .vs-mini i, .vs-left i { animation: none; } .vs-mini i { transition: none; } }
 
 .vs-sheet { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; background: rgb(5 8 13 / .62); }
 .vs-sheet[hidden] { display: none; }
-.vs-sheet > div { width: min(480px, 100%); display: flex; flex-direction: column; gap: 16px; padding: 8px 16px max(32px, env(safe-area-inset-bottom, 0px)); background: rgb(9 15 26); border-radius: 14px 14px 0 0; color: var(--fg); font: 400 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-.vs-grip { align-self: center; width: 36px; height: 4px; border-radius: 2px; background: rgb(255 255 255 / .25); }
+.vs-sheet > div { width: min(480px, 100%); display: flex; flex-direction: column; gap: 16px; padding: 8px 16px max(32px, env(safe-area-inset-bottom, 0px)); background: var(--hud-opaque, rgb(9 15 26)); border-radius: 14px 14px 0 0; color: var(--fg); font: 400 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.vs-grip { align-self: center; width: 36px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 25%, transparent); }
 .vs-head { display: flex; align-items: center; gap: 16px; padding-top: 12px; }
 .vs-head > span { width: 56px; height: 56px; flex: none; display: grid; place-items: center; background: rgb(255 255 255 / .05); border-radius: 10px; }
 .vs-head svg { width: 28px; height: 28px; }
@@ -83,8 +83,11 @@
 .vs-actions button[hidden] { display: none; }
 
 /* ?asrtest: the measuring page on the phone */
-.vs-test { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 31; max-height: 70vh; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: rgb(9 15 26 / .96); color: var(--fg); font: 400 13px/1.4 ui-monospace, Menlo, monospace; border-radius: 10px; }
+.vs-test { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 31; max-height: 70vh; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--hud-opaque, rgb(9 15 26 / .96)); color: var(--fg); font: 400 13px/1.4 ui-monospace, Menlo, monospace; border-radius: 10px; }
 .vs-test .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .vs-test button, .vs-test a { min-height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: #364256; color: var(--fg); font: 600 15px/40px system-ui, sans-serif; text-decoration: none; }
 .vs-test button.go { background: var(--route); color: #fff; }
 .vs-test pre { margin: 0; white-space: pre-wrap; word-break: break-word; }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.vs-meter i:not(.on), .vs-mini i:not(.on), .vs-left, .vs-bar, .vs-head > span, .vs-answers button:not([data-answer="yes"]), .vs-actions button:not(.go), .vs-test button:not(.go), .vs-test a) {
+  background: rgb(30 30 28 / .12);
+}

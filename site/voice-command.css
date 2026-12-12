@@ -37,3 +37,6 @@
 /* the places of a choice on the map, numbered as in the list */
 .vc-pin { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: rgb(9 15 26); color: #fff; font: 700 16px/1 var(--font-ui); box-shadow: 0 0 0 2px #fff, 0 3px 10px rgb(10 18 30 / .4); }
 @media (prefers-reduced-motion: reduce) { .vc-meter i { transition: none; } }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.vc-meter i:not(.on), .vc-x, .vc-num, .vc-chip) { background: rgb(30 30 28 / .1); }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.vc-row:hover, .vc-chip:hover, .vc-x:hover) { background: rgb(30 30 28 / .16); }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .vc-row:first-child .vc-plus { color: #157347; }

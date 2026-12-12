@@ -3,9 +3,9 @@
    each row leads with the player's arrow pointing where the place is. Beside the buttons on a computer (where the
    settings sit), a sheet from below on a phone. Under a card and the route planner, never over them */
 .near { --font-read: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --near-note: #B7C3D3; --near-sep: rgb(255 255 255 / .08); --near-fill: rgb(255 255 255 / .08);
+  --near-note: var(--dim, #B7C3D3); --near-sep: rgb(255 255 255 / .08); --near-fill: rgb(255 255 255 / .08);
   position: absolute; right: calc(var(--edge-r) + 48px); top: var(--top); z-index: 3; width: 360px; max-height: calc(100% - var(--top) - 12px);
-  display: flex; flex-direction: column; background: rgb(9 15 26); color: var(--fg); box-shadow: 0 12px 40px rgb(5 8 13 / .55); overflow-x: hidden;
+  display: flex; flex-direction: column; background: var(--hud-opaque, rgb(9 15 26)); color: var(--fg); box-shadow: 0 12px 40px rgb(5 8 13 / .55); overflow-x: hidden;
   font: 400 15px/1.35 var(--font-read); letter-spacing: normal; overflow-wrap: normal; word-break: normal; hyphens: manual; }
 .near[hidden] { display: none; }
 .near:focus { outline: none; }
@@ -64,9 +64,9 @@ body[data-text="xl"] .near { zoom: 1.3; --tz: 1.3; }
 
 @media (max-width: 640px) {
   .near { left: 0; right: 0; top: auto; bottom: 0; width: auto; z-index: 5; max-height: 62%; padding-bottom: env(safe-area-inset-bottom, 0px);
-    border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); font-size: 16px; }
+    border-radius: 14px 14px 0 0; background: var(--hud-opaque, rgb(9 15 26)); box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 var(--hud-opaque, rgb(9 15 26)); font-size: 16px; }
   .near.expanded { max-height: var(--sheet-full); }
-  .near::before { content: ""; display: block; flex: none; width: 40px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: rgb(255 255 255 / .25); }
+  .near::before { content: ""; display: block; flex: none; width: 40px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: color-mix(in srgb, var(--fg) 25%, transparent); }
   .near-head { padding: 4px 16px 0; }
   .near-head h2 { font-size: 26px; }
   .near-close { width: 44px; height: 44px; }
@@ -100,4 +100,9 @@ body[data-text="xl"] .near { zoom: 1.3; --tz: 1.3; }
   body.near-open:not(.card-open):not(.trip-open):not(.navigating):not(.riding):not(.view-only) .controls > :not(#mode):not(#findBtn):not(#nearBtn):not(#plan):not(#locate),
   body.near-full:not(.card-open):not(.trip-open):not(.navigating):not(.riding):not(.view-only) .controls { display: none; }
 }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .near {
+  --near-sep: rgb(30 30 28 / .14); --near-fill: rgb(30 30 28 / .07);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .near-row:hover { background: rgb(30 30 28 / .06); }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .near-chip:not([aria-pressed="true"]):hover { background: rgb(30 30 28 / .14); }
 
