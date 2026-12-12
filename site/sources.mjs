@@ -69,22 +69,6 @@ const MIT = (file) => ({ name: "MIT", href: file.startsWith("http") ? file : `/l
 export const TRANSLATED_LICENCES = new Set(["Gemeinfrei", "Nutzungsbedingungen"]);
 // Stadt Wien's open data asks for this credit (data.wien.gv.at terms of use, docs/charging.md)
 const WIEN = "Datenquelle: Stadt Wien – data.wien.gv.at";
-// the heights of Realistisch (Terrain Tiles, Mapzen's, on AWS Open Data): the attribution its sources require when the
-// hosted tiles are used, word for word from github.com/tilezen/joerd docs/attribution.md (one line each there, joined
-// by semicolons here; a © followed by U+FE0E, as everywhere on the map)
-const TERRAIN = ["Mapzen",
-  "ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736",
-  "Australia terrain data ©︎ Commonwealth of Australia (Geoscience Australia) 2017",
-  "Austria terrain data ©︎ offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich",
-  "Canada terrain data contains information licensed under the Open Government Licence – Canada",
-  "Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers",
-  "Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration",
-  "Mexico terrain data source: INEGI, Continental relief, 2016",
-  "New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved)",
-  "Norway terrain data ©︎ Kartverket",
-  "United Kingdom terrain data ©︎ Environment Agency copyright and/or database right 2015. All rights reserved",
-  "United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey."].join("; ");
-
 export const SOURCES = [
   /* ---------- Karte ---------- */
   { id: "osm", group: "karte", name: "OpenStreetMap", icon: "map-pin", href: "https://www.openstreetmap.org/copyright",
@@ -105,10 +89,10 @@ export const SOURCES = [
   // (the maps to take along, site/offline.mjs, docs/offline.md: built with it the way OpenFreeMap builds its tiles)
   { id: "planetiler", group: "karte", name: "Planetiler", icon: "grid-3x3", href: "https://github.com/onthegomap/planetiler",
     what: "Baut die Karten zum Mitnehmen", lic: { name: "Apache-2.0", href: "https://github.com/onthegomap/planetiler/blob/main/LICENSE" }, credit: null, when: [] },
-  // (Realistisch: the land's heights while flying along; in Austria from the country's own model)
-  { id: "terrain", group: "karte", name: "Terrain Tiles (Mapzen, AWS Open Data)", short: "Terrain Tiles", icon: "mountain",
-    href: "https://registry.opendata.aws/terrain-tiles/", what: "Die Höhen des Geländes beim Mitfliegen in Realistisch", lic: null,
-    credit: TERRAIN, when: ["mini:dem"] },
+  // (Gelände, 3D-Berge & Realistisch: Mapterhorn open 512px Terrarium elevation tiles)
+  { id: "terrain", group: "karte", name: "Mapterhorn", short: "Mapterhorn", icon: "mountain",
+    href: "https://mapterhorn.com/attribution", what: "Hochauflösende 3D-Gelände- und Höhendaten weltweit", lic: { name: "CC BY 4.0 / Open Data", href: "https://mapterhorn.com/attribution" },
+    credit: "©︎ Mapterhorn (Copernicus GLO-30 & offene nationale LiDAR-Daten)", when: ["mini:dem"] },
   { id: "dgm", group: "karte", name: "DGM Österreich", icon: "mountain", href: "https://www.data.gv.at/",
     what: "Die Höhen in Österreich, im 10-m-Raster", lic: { name: "CC BY 4.0", href: "https://creativecommons.org/licenses/by/4.0/deed.de" },
     credit: "©︎ offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich", when: ["mini:dem"] },

@@ -791,12 +791,6 @@ function facadeImages(look, z) {
 
 /* ---------- the ground's pictures ---------- */
 const WALK = 2.6;   // the pavement either side, metres
-// a grain of its own on every pixel, as faint as k (a picture's ImageData, changed in place)
-function grain(img, rand, k) {
-  const d = img.data;
-  for (let i = 0; i < d.length; i += 4) { const f = 1 + (rand() - 0.5) * k; d[i] = Math.min(255, d[i] * f); d[i + 1] = Math.min(255, d[i + 1] * f); d[i + 2] = Math.min(255, d[i + 2] * f); }
-  return img;
-}
 // gravel (the Viennese parks' sandy paths), band-limited soft variation so tilted cameras never shimmer
 function gravel(P, seed) {
   const N = 64, c = canvas(N, N), g = c.getContext("2d"), rand = rng(seed);

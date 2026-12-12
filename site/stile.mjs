@@ -260,8 +260,6 @@ const SPECS = {
   },
 };
 
-export const STILE_IDS = Object.keys(SPECS);
-
 export function startStil(map, id, { getRadar = () => null, world = false } = {}) {
   const S = SPECS[id];
   if (!S) throw new Error("unknown style: " + id);

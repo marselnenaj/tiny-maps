@@ -12,10 +12,10 @@
 // - offline packages, downloaded on purpose in the settings (site/offline.mjs): each a cache of its own, never
 //   trimmed and kept across deploys, asked first for what they hold (see "offline packages" below)
 // - /api/ (routes, departures, search): always live, never kept here
-const VERSION = "20261206015553";
-const DATA_VERSION = "5f2e385c5e6c";
-const VOICE_VERSION = "0";
-const ASR_VERSION = "0";
+const VERSION = "20261212131421";
+const DATA_VERSION = "1bbbe7a7f515";
+const VOICE_VERSION = "ff506c5809b4";
+const ASR_VERSION = "ba4b86b825e1";
 // code changes with every deploy; data, pictures and voices only when their content does, so they keep their cache
 // the voice models only when the models do (see VOICE_VERSION in scripts/stamp.py): new data or a pronunciation fix keeps them
 // the speech recognition models of the voice search (/asr/, scripts/asr_models.py) the same, in a cache of their own
@@ -219,7 +219,8 @@ self.addEventListener("fetch", (e) => {
   if (NATIONAL_HOSTS.has(url.hostname) && req.method === "GET") return e.respondWith(kept(req, ORTHO, MAX_ORTHO, e, true));
   if ((url.hostname === "gibs.earthdata.nasa.gov" && /^\/wmts\/epsg3857\/best\/BlueMarble_NextGeneration\/.*\/\d+\/\d+\/\d+\.jpeg$/.test(url.pathname))
     || (url.hostname === "tiles.maps.eox.at" && /^\/wmts\/1\.0\.0\/s2cloudless_3857\/.*\/\d+\/\d+\/\d+\.jpg$/.test(url.pathname))
-    // (Realistisch's heights, site/realistisch.mjs: the open Terrain Tiles on AWS, with the photos)
+    // (Realistisch & Gelände heights: Mapterhorn 512 px WebP Terrarium + legacy AWS Terrain Tiles)
+    || (url.hostname === "tiles.mapterhorn.com" && /^\/\d+\/\d+\/\d+\.webp$/.test(url.pathname))
     || (url.hostname === "s3.amazonaws.com" && /^\/elevation-tiles-prod\/terrarium\/\d+\/\d+\/\d+\.png$/.test(url.pathname)))
     return e.respondWith(kept(req, ORTHO, MAX_ORTHO, e, true));
 });

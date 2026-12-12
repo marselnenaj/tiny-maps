@@ -29,7 +29,7 @@ const KIND_BLIP = {
 // the card's kind line (German keys of the translation tables)
 const KIND_LABEL = { advent: "Weihnachtsmarkt", markt: "Weihnachtsmarkt", silvester: "Silvester", eis: "Eislaufen", ball: "Ball", lauf: "Lauf", floh: "Flohmarkt", fest: "Festival" };
 const GOLD = "#FFA23D", INK = "#0A121E", LIVE = "#7CE6A2", DIM = "#AEBBCD", FG = "#F5F8FC";
-const SOON = 60, NEAR_OPEN = 180, FIRST = 24 * 60;
+const SOON = 60, FIRST = 24 * 60;
 const FROM_ZOOM = 11.5, LABEL_ZOOM = 15.8;
 const AT = [9.4, 46.3, 17.3, 49.1];
 

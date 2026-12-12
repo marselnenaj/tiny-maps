@@ -16,10 +16,10 @@
    How much of it runs follows the power setting (tier): "60" and "30" all of it (fewer trees on "30"), "eco" (or
    data saving, or the cool mode) the photo at half its resolution, no trees, no roof lids, coarser heights. */
 
-// the heights: Terrain Tiles (Mapzen's, kept as open data on AWS; Terrarium PNGs, 256 px, to zoom 15; in Austria from
-// the country's 10 m model). No key, CORS for everyone. Their sources ask to be named, see CREDIT and docs/realistisch.md
-export const DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
-const DEM_MAX = 12, DEM_MAX_ECO = 10;   // about 30 m a pixel in Austria; coarser to save power
+// the heights: Mapterhorn open elevation tiles (Copernicus GLO-30 + high-res national LiDAR in Austria/Alps;
+// 512 px WebP Terrarium). No key, CORS for everyone, Attribution: © Mapterhorn (mapterhorn.com/attribution)
+export const DEM = "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp";
+const DEM_MAX = 13, DEM_MAX_ECO = 10;   // high-res Alps at 512 px; coarser to save power
 const AT = [9.4, 46.3, 17.3, 49.1], WB = [16.17, 48.1, 16.58, 48.33];
 const NEAR = 15, WIEN_FROM = 16.2, S2_MAX = 13;
 const R = Math.PI / 180, EARTH = 40075016.686;

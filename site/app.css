@@ -94,6 +94,15 @@ html[data-look="real"] .intro-sub { background: #141A24; color: #F5F8FC; }
 html[data-look="real"] .top-tint { background: #4D88C4; }
 html[data-city="welt"][data-look="real"] .top-tint { background: #02050C; }
 
+html[data-look="gelaende"], html[data-look="gelaende"] body { background: #3E5C50; }
+html[data-look="gelaende"] .poster {
+  background:
+    radial-gradient(circle at 50% 44%, rgba(255, 252, 232, .16) 0%, rgba(44, 70, 62, 0) 64%),
+    linear-gradient(180deg, #527B6D 0%, #6D9378 46%, #3E5C50 100%);
+}
+html[data-look="gelaende"] .intro-sub { background: #1E2D3D; color: #F5F8FC; }
+html[data-look="gelaende"] .top-tint { background: #527B6D; }
+
 html[data-look="vektor"], html[data-look="vektor"] body { background: #03070A; }
 html[data-look="vektor"] .poster {
   background:
@@ -760,13 +769,7 @@ body.taking .trip { display: none !important; }
 .air-note { margin: 4px 0 0; color: var(--dim); font: 500 14px/1.35 var(--font-ui); }
 .air-credit { margin: 8px 0 0; color: var(--dim); font: 500 13px/1.3 var(--font-ui); letter-spacing: .02em; }
 .air-credit a { color: inherit; }
-.air-route { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; align-items: center; font: 500 16px/1.2 var(--font-ui); }
-.air-dot { width: 12px; height: 12px; margin-left: 2px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--lc, #6B7A90); }
-.air-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.air-route .air-name:nth-child(5) { font-weight: 700; }
-.air-lab { color: var(--dim); font-weight: 600; }
 .air-vals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 0; }
-.air-route:not([hidden]) + .air-vals { margin-top: 12px; }
 .air-val { padding: 8px; background: rgb(255 255 255 / .06); }
 .air-val dt { font: 700 13px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
 .air-val dd { margin: 4px 0 0; font: 700 20px/1.1 var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -799,7 +802,6 @@ body.taking .trip { display: none !important; }
 .air-unknown span { font: 500 14px/1.35 var(--font-ui); color: var(--dim); }
 /* a guessed destination: a small "estimated" tag after it, never mistaken for a known route */
 .air-unknown .air-est { display: inline-block; padding: 2px 7px; border-radius: 999px; background: rgb(255 255 255 / .12); font: 600 12px/1.3 var(--font-ui); color: var(--dim); vertical-align: 2px; white-space: nowrap; }
-.card-status.air-chips { margin: 0 0 10px; }
 .air-prof { margin-top: 12px; border-top: 1px solid rgb(255 255 255 / .14); }
 .air-prof-sum { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font: 700 15px/1.2 var(--font-ui); cursor: pointer; list-style: none; }
 .air-prof-sum::-webkit-details-marker { display: none; }
@@ -1464,13 +1466,6 @@ button.map-county.maplibregl-marker::before { content: ""; position: absolute; i
   #app:has(.legend[data-open="true"]) .limit-note { display: none; }
 }
 
-/* the moving Öffis: the line's badge riding along; fainter while the vehicle is in a tunnel */
-.veh-tag { padding: 2px 5px; border: 1.5px solid #0A121E; border-radius: 4px; color: #fff; font: 700 12px/1 var(--font-ui); letter-spacing: .03em; cursor: pointer; box-shadow: 0 1px 3px rgb(10 18 30 / .4); }
-.veh-tag[data-close="true"] { translate: 0 -14px; }
-.veh-tag[data-under="true"] { opacity: .55; border-style: dashed; }
-.navigating .veh-tag { display: none; }
-.stop-row .dep-min { width: 48px; flex: none; color: var(--dim); font-weight: 600; }
-.stop-row.is-next .dep-min, .stop-row.is-next .dep-to { color: #7CE6A2; font-weight: 700; }
 #cardName .line { vertical-align: 2px; margin-right: 2px; }
 
 /* the disruptions at a station, folded to one line */
@@ -1714,11 +1709,6 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .take-way.is-main .take-hint { color: #3A4658; }
 .take-way.is-main:hover:not(:disabled) { background: #fff; }
 .take-way:disabled { opacity: .45; cursor: default; }
-.take-other { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; border: 1px solid rgb(255 255 255 / .14); background: none; color: var(--fg); text-align: start; }
-.take-other .take-title { font-size: 15px; font-weight: 600; letter-spacing: .04em; }
-.take-other .take-hint { font-size: 13px; }
-.take-other:hover:not(:disabled) { background: rgb(255 255 255 / .08); }
-.take-other:disabled { opacity: .45; }
 /* the code: white with a quiet zone, as large as the sheet is wide, in the share menu's pink ring */
 .take-code { margin: 0; padding: 12px; background: #fff; border-radius: 12px; box-shadow: 0 0 0 3px rgb(255 63 155 / .35); }
 .take-code svg { display: block; width: 100%; height: auto; aspect-ratio: 1; }
@@ -2244,7 +2234,7 @@ body:is(.look-pergament, .look-aufbau, .look-kartentisch) .settings .switch:chec
 body:is(.look-pergament, .look-aufbau, .look-kartentisch) .air-switch:checked {
   background-color: var(--route);
 }
-body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.legend-title, .legend-btn, .card h2, .card-title, .trip-head, .ride-every b, .settings-head h2, .foot a, .foot button, .neu-pill, .stop.is-next .stop-name, .stop.is-next .stop-time, .stop.is-exit .stop-name, .stop.is-exit .stop-time, .air-sq, .ex-name, .trip-ask button + button) {
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.legend-title, .card h2, .card-title, .ride-every b, .settings-head h2, .foot a, .foot button, .neu-pill, .stop.is-next .stop-name, .stop.is-next .stop-time, .stop.is-exit .stop-name, .stop.is-exit .stop-time, .air-sq, .ex-name, .trip-ask button + button) {
   color: var(--fg);
 }
 body:is(.look-pergament, .look-aufbau, .look-kartentisch) .nav-turn {
@@ -2298,10 +2288,10 @@ body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.end, .suggest .s-
 body:is(.look-pergament, .look-aufbau, .look-kartentisch) .stop.is-exit {
   box-shadow: -8px 0 0 rgb(30 30 28 / .08), 8px 0 0 rgb(30 30 28 / .08);
 }
-body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.suggest button:hover, .suggest button[aria-selected="true"], .ctx button:hover, .fav-head[aria-expanded="true"], .fav-item:hover, .fav-item:focus-visible, .city-link[data-here="1"], .trip-fold:hover, .save-btn:hover, .share-more:hover, .take-way:hover:not(:disabled), .take-other:hover:not(:disabled), .air-today-leg:hover, .air-today-day:hover, .s-day:hover, .day-leg:hover, .stop.is-choice:hover, .key-cap:hover, .key-reset:hover, .set-row select:hover, .seg button:hover, .vp-opt:hover) {
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.suggest button:hover, .suggest button[aria-selected="true"], .ctx button:hover, .fav-head[aria-expanded="true"], .fav-item:hover, .fav-item:focus-visible, .city-link[data-here="1"], .trip-fold:hover, .save-btn:hover, .share-more:hover, .take-way:hover:not(:disabled), .air-today-leg:hover, .air-today-day:hover, .s-day:hover, .day-leg:hover, .stop.is-choice:hover, .key-cap:hover, .key-reset:hover, .set-row select:hover, .seg button:hover, .vp-opt:hover) {
   background-color: rgb(30 30 28 / .12);
 }
-body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.trip-charge, .share-more, .take-other, .key-cap, .air-today-day, .s-day, .air-usual-why, .notice) {
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.trip-charge, .share-more, .key-cap, .air-today-day, .s-day, .air-usual-why, .notice) {
   border-color: rgb(30 30 28 / .22);
 }
 body:is(.look-pergament, .look-aufbau, .look-kartentisch) .when input {

@@ -1,16 +1,16 @@
-// Terrain look (topographic color-relief + hillshade + 3D mountains) and 3D-Berge / Aufbau relief,
-// using AWS/Mapzen open Terrarium elevation tiles (already permitted by CSP).
+// Terrain look (topographic color-relief + multidirectional hillshade + 3D mountains) and 3D-Berge / Aufbau relief,
+// using Mapterhorn open 512px WebP Terrarium elevation tiles (Copernicus GLO-30 + regional LiDAR, © Mapterhorn).
 // 3D vehicles (vehicles.mjs), landmarks (landmarks.mjs), and aircraft (aircraft.mjs) query terrain elevation
 // per frame so live trams, buses, trains, and badges sit directly on the 3D hills and tilt along slopes.
-export const DEM_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+export const DEM_URL = "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp";
 
 function ensureDemSource(map) {
   if (!map.getSource("topo-dem")) {
     map.addSource("topo-dem", {
       type: "raster-dem",
       tiles: [DEM_URL],
-      tileSize: 256,
-      maxzoom: 15,
+      tileSize: 512,
+      maxzoom: 14,
       encoding: "terrarium",
     });
   }
@@ -34,12 +34,11 @@ export function set3dTerrain(map, on, onSources, { shade = false } = {}) {
           type: "hillshade",
           source: "topo-dem",
           paint: {
-            "hillshade-method": "standard",
-            "hillshade-exaggeration": 0.52,
-            "hillshade-illumination-direction": 315,
-            "hillshade-shadow-color": "#345247",
-            "hillshade-highlight-color": "#FFFCE8",
-            "hillshade-accent-color": "#4E705D",
+            "hillshade-method": "multidirectional",
+            "hillshade-exaggeration": 0.48,
+            "hillshade-illumination-direction": [315, 225, 45],
+            "hillshade-shadow-color": ["#2C463E", "#3B4A58", "#2B3C48"],
+            "hillshade-highlight-color": ["#FFFCE8", "#F4F8FF", "#FFF6DC"],
           },
         }, beforeWater(map));
       } else {
@@ -93,12 +92,11 @@ export function startGelaende(map, { onSources } = {}) {
         source: "topo-dem",
         layout: { visibility: "none" },
         paint: {
-          "hillshade-method": "standard",
-          "hillshade-exaggeration": 0.68,
-          "hillshade-illumination-direction": 315,
-          "hillshade-shadow-color": "#1E2D3D",
-          "hillshade-highlight-color": "#FFFDF4",
-          "hillshade-accent-color": "#384B5C",
+          "hillshade-method": "multidirectional",
+          "hillshade-exaggeration": 0.65,
+          "hillshade-illumination-direction": [315, 225, 45],
+          "hillshade-shadow-color": ["#1A2A3B", "#26364A", "#1C2938"],
+          "hillshade-highlight-color": ["#FFFDF4", "#EEF5FF", "#FFF8E4"],
         },
       }, before);
     }

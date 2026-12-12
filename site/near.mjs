@@ -26,7 +26,6 @@ const GROUPS = [
   { id: "more", name: "Mehr", kinds: null },
 ];
 const DIETS = new Set(["vegan", "vegetarisch", "koscher", "halal"]);
-const LISTED = new Set(GROUPS.flatMap((g) => g.kinds || []));
 // the eight directions, each a whole sentence part so every language puts the distance where it belongs
 const DIRS = ["{d} nördlich", "{d} nordöstlich", "{d} östlich", "{d} südöstlich", "{d} südlich", "{d} südwestlich", "{d} westlich", "{d} nordwestlich"];
 const WHEEL = { yes: "rollstuhlgerecht", designated: "rollstuhlgerecht", limited: "teilweise rollstuhlgerecht", no: "nicht rollstuhlgerecht" };
