@@ -857,12 +857,17 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     // flying along (the map's zoom is the camera's distance to the aircraft there, see miniatur.mjs) and to save
     // power: one photo at every zoom, at half its resolution (a quarter of the tiles)
     const single = !!state.fly || low();
-    vis("real-ortho", single ? "none" : "visible"); vis("real-ortho-wien", single ? "none" : "visible");
+    const z = map.getZoom(), b = map.getBounds(), over = (r) => b.getEast() > r[0] && b.getWest() < r[2] && b.getNorth() > r[1] && b.getSouth() < r[3];
+    const inside = (r) => b.getWest() >= r[0] && b.getEast() <= r[2] && b.getSouth() >= r[1] && b.getNorth() <= r[3];
+    // Avoid fetching hidden lower-resolution raster layers once completely covered by a higher-res layer (cuts Vienna tile traffic in half!)
+    const wienOpaque = !single && z >= WIEN_FROM + 0.9 && inside(WB);
+    const atOpaque = z >= 9.7 && inside(AT);
+    if (world) vis("real-s2", atOpaque ? "none" : "visible");
+    vis("real-ortho", single || wienOpaque ? "none" : "visible"); vis("real-ortho-wien", single ? "none" : "visible");
     // keep coarser photo layers underneath as seamless fallbacks so loading high-zoom tiles never exposes green gaps
     range("real-ortho-far", 7.9, single ? 24 : NEAR + 1.5);
-    if (!single) range("real-ortho", NEAR, 24);
-    const z = map.getZoom(), b = map.getBounds(), over = (r) => b.getEast() > r[0] && b.getWest() < r[2] && b.getNorth() > r[1] && b.getSouth() < r[3];
-    tell({ at: !world || (z >= 7.9 && over(AT)), wien: !single && z >= WIEN_FROM && over(WB), s2: world && (!!state.fly || z >= 5.5), bm: world && !state.fly && z < 7.2, nat: [],
+    if (!single && !wienOpaque) range("real-ortho", NEAR, 24);
+    tell({ at: !world || (z >= 7.9 && over(AT)), wien: !single && z >= WIEN_FROM && over(WB), s2: world && !atOpaque && (!!state.fly || z >= 5.5), bm: world && !state.fly && z < 7.2, nat: [],
       dem: state.terrain });
     if (lidsKeyed !== keyed()) restyle();
     else syncHouses();

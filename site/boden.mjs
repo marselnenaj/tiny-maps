@@ -1121,8 +1121,9 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
   }
   const lidBase = (x) => ["max", x.b, ["-", x.h, facadesOnly() ? 0.30 : LID]];
   // End patterned walls on exact whole 4 m storeys (with 0.38 m allowance for the top cornice band) and close the
-  // remaining 0..3.6 m up to the roof with a clean plaster parapet (Attika) so no top window is ever sliced in half!
-  const wholeTop = (top) => ["max", ["min", EG, top], ["min", top, ["*", 4, ["floor", ["/", ["+", top, 0.38], 4]]]]];
+  // remaining 0..3.6 m up to the roof with a clean plaster parapet (Attika) so no top window is ever sliced in half.
+  // Always clamp to [x.b, top] so elevated BKM building parts (b > 4.2 m) never extrude downward through lower floors!
+  const wholeTop = (x, top) => ["max", x.b, ["min", top, ["max", ["min", EG, top], ["*", 4, ["floor", ["/", ["+", top, 0.38], 4]]]]]];
   function attikaColor(style, tone) {
     const H = PAL[curLook].houses;
     const pick = (arr, field = "wall", k = 0.92) => {
@@ -1154,7 +1155,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
         continue;
       }
       const { style, tone, d10, mix } = styleOf(x.h, curLook, zone);
-      const top = lidBase(x), patTop = real ? wholeTop(top) : top;
+      const top = lidBase(x), patTop = real ? wholeTop(x, top) : top;
       map.setPaintProperty(x.id, "fill-extrusion-pattern", ["concat", "fas-", style, "-", ["to-string", tone]]);
       map.setPaintProperty(x.id, "fill-extrusion-base", ["min", ["max", x.b, EG], patTop]);
       if (!mini || real) map.setPaintProperty(x.id, "fill-extrusion-height", patTop);
@@ -1210,8 +1211,9 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
     for (const x of houses) {
       if (!map.getLayer(x.id)) continue;
       const f = map.getFilter(x.id), vis = map.getLayoutProperty(x.id, "visibility") || "visible";
-      const own = [[x.id + "-eg", ["<", x.b, EG - 0.1]]];
-      if (real) own.push([x.id + "-attika", null]);
+      const top = lidBase(x), patTop = real ? wholeTop(x, top) : top;
+      const own = [[x.id + "-eg", ["all", ["<", x.b, EG - 0.1], [">", patTop, ["+", x.b, 0.08]]]]];
+      if (real) own.push([x.id + "-attika", ["<", patTop, ["-", top, 0.08]]]);
       if (curLook === "spiel") own.push([x.id + "-deckel", null]);
       for (const [id, extra] of own) {
         if (!map.getLayer(id)) continue;

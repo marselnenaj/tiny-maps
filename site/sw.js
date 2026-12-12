@@ -12,8 +12,8 @@
 // - offline packages, downloaded on purpose in the settings (site/offline.mjs): each a cache of its own, never
 //   trimmed and kept across deploys, asked first for what they hold (see "offline packages" below)
 // - /api/ (routes, departures, search): always live, never kept here
-const VERSION = "20261212131421";
-const DATA_VERSION = "1bbbe7a7f515";
+const VERSION = "20261212164322";
+const DATA_VERSION = "29e49083297d";
 const VOICE_VERSION = "ff506c5809b4";
 const ASR_VERSION = "ba4b86b825e1";
 // code changes with every deploy; data, pictures and voices only when their content does, so they keep their cache
@@ -55,17 +55,17 @@ async function page(req, e) {
 // versioned files and tiles: from the device when there; else from the network, handed over at once and kept in
 // the background (a failed write, such as a full quota on iOS, never fails the request)
 // (readable: only answers that can be read are kept, see ORTHO)
+const openCaches = new Map();
+const openCache = (name) => openCaches.get(name) || openCaches.set(name, caches.open(name)).get(name);
 async function kept(req, name, limit, e, readable = false) {
-  const cache = await caches.open(name);
+  const cache = await openCache(name);
   const hit = await cache.match(req);
   if (hit) return hit;
   const res = await fetch(req);
   if (readable ? res.ok && res.type !== "opaque" : res.ok || res.type === "opaque") {
     const copy = res.clone();
-    // the list of kept tiles is long: it is trimmed after every fiftieth new one, not after each (counted per cache),
-    // and after the first one: the browser stops an idle service worker within a minute and the count starts again
-    // with the next, so a visit of fewer than fifty new tiles at a time never reached a trim and the cache grew
-    e.waitUntil(cache.put(req, copy).then(() => { if (!limit) return null; const n = (puts[name] = (puts[name] || 0) + 1); return n === 1 || n % 50 === 0 ? trim(cache, name, limit) : null; }).catch(() => {}));
+    // trim only every 100 new tiles (never on n === 1 during the initial viewport tile burst)
+    e.waitUntil(cache.put(req, copy).then(() => { if (!limit) return null; const n = (puts[name] = (puts[name] || 0) + 1); return n % 100 === 0 ? trim(cache, name, limit) : null; }).catch(() => {}));
   }
   return res;
 }

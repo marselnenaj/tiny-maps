@@ -182,10 +182,11 @@ function ensureLayers() {
   const map = C.map;
   if (map.getSource("events")) return;
   map.addSource("events", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-  // place events below pois-1 (U-Bahn / S-Bahn / landmarks / museums) and above everyday POIs (pois-2, pois-3),
-  // with collision enabled so event blips and their opening-time pills never stack over stations or other blips
-  const common = { "icon-allow-overlap": false, "icon-ignore-placement": false, "icon-padding": 4, "symbol-sort-key": ["get", "o"] };
-  const before = map.getLayer("pois-1") ? "pois-1" : map.getLayer("pois-0") ? "pois-0" : map.getLayer("sel-ring") ? "sel-ring" : map.getLayer("player-shadow") ? "player-shadow" : undefined;
+  // place events ABOVE all static POI tiers (pois-0..pois-3) so active markets/festivals at landmarks (Rathaus,
+  // Schönbrunn, Stephansplatz, Belvedere) never vanish behind a static sight blip; tight collision keeps nearby
+  // events crisp while static POIs underneath step aside cleanly
+  const common = { "icon-allow-overlap": false, "icon-ignore-placement": false, "icon-padding": 1, "symbol-sort-key": ["get", "o"] };
+  const before = map.getLayer("sel-ring") ? "sel-ring" : map.getLayer("player-shadow") ? "player-shadow" : map.getLayer("pois-hover") ? "pois-hover" : undefined;
   map.addLayer({ id: "events", type: "symbol", source: "events", minzoom: FROM_ZOOM, maxzoom: LABEL_ZOOM,
     layout: { ...common, "icon-image": ["get", "img"], "icon-size": ["interpolate", ["linear"], ["zoom"], FROM_ZOOM, 0.72, LABEL_ZOOM, 0.86] } }, before);
   map.addLayer({ id: "events-l", type: "symbol", source: "events", minzoom: LABEL_ZOOM,
