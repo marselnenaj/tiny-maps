@@ -75,6 +75,7 @@ def js_str(s):
 
 
 def main():
+    prepare = "--prepare" in sys.argv[1:]
     os.makedirs(WAVES_DIR, exist_ok=True)
     cities_at = json.load(open(os.path.join(ROOT, "site", "data", "cities.json"), encoding="utf-8"))
     land = json.load(open(os.path.join(ROOT, "site", "data", "welt", "laender.json"), encoding="utf-8"))
@@ -154,18 +155,19 @@ def main():
                 rkey = rt["relay"].removeprefix("/raw/")
                 if rt["relay"].startswith("/raw/") and rkey not in base_raw_ids and rkey not in merged_raw:
                     errors.append(f"{rel}: city {slug} references unknown relay {rt['relay']}")
-            # Check compiled timetable + rt-index files
-            cdir = os.path.join(ROOT, "site", "data", slug)
-            for fname in ("transit2.json", "rt-index.json"):
-                fp = os.path.join(cdir, fname)
-                if not os.path.isfile(fp):
-                    errors.append(f"{rel}: city {slug} missing {os.path.relpath(fp, ROOT)}")
-                else:
-                    sz = os.path.getsize(fp)
-                    if sz < 100:
-                        errors.append(f"{rel}: city {slug} {fname} is suspiciously small ({sz} B)")
-                    elif sz > MAX_FILE_BYTES:
-                        errors.append(f"{rel}: city {slug} {fname} is {sz / 1e6:.1f} MB > 15 MB limit (tighten bounds!)")
+            # Check compiled timetable + rt-index files (skipped in --prepare mode before running scripts/transit.py)
+            if not prepare:
+                cdir = os.path.join(ROOT, "site", "data", slug)
+                for fname in ("transit2.json", "rt-index.json"):
+                    fp = os.path.join(cdir, fname)
+                    if not os.path.isfile(fp):
+                        errors.append(f"{rel}: city {slug} missing {os.path.relpath(fp, ROOT)}")
+                    else:
+                        sz = os.path.getsize(fp)
+                        if sz < 100:
+                            errors.append(f"{rel}: city {slug} {fname} is suspiciously small ({sz} B)")
+                        elif sz > MAX_FILE_BYTES:
+                            errors.append(f"{rel}: city {slug} {fname} is {sz / 1e6:.1f} MB > 15 MB limit (tighten bounds!)")
             merged_cities[slug] = cfg
 
     if errors:
