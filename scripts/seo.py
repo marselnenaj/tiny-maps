@@ -137,7 +137,7 @@ PAGE = """<!doctype html>
 <meta property="og:url" content="{url}">
 <meta property="og:image" content="{og}">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
 <link rel="stylesheet" href="/seo.css">
 <script type="application/ld+json">{ld}</script>
 <script src="/seo.js" defer></script>
