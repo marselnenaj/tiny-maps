@@ -585,7 +585,7 @@ function style({ radar = false } = {}) {
       ...(WORLD && !radar ? { coast: { type: "geojson", data: `/data/welt/coast.json?v=${DV}` }, ata: { type: "geojson", data: { type: "FeatureCollection", features: [] } } } : {}),
       ubahn: { type: "geojson", data: D("lines") },
       bim: { type: "geojson", data: empty },
-      route: { type: "geojson", data: empty },
+      route: { type: "geojson", data: empty, lineMetrics: true },
       ...(!radar ? { "route-alt": { type: "geojson", data: empty } } : {}),
     },
     ...(radar ? {} : { glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf" }),
@@ -1583,7 +1583,7 @@ function route(from, to) {
 }
 
 /* ---------- you: only your real position (after you allow it), never a made-up one ---------- */
-const player = { pos: null, heading: 0 };
+const player = { pos: null, heading: 0, acc: null };
 // a start you chose yourself (search, map, a blip); used when there is no real position or you prefer another start
 let startPick = null; // { pos, name }
 const origin = () => startPick?.pos || player.pos;
@@ -1595,7 +1595,8 @@ const PLAYER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="9
   <circle cx="24" cy="24" r="8" fill="#FF3F9B" stroke="#fff" stroke-width="3.2"/>
 </svg>`;
 function playerData() {
-  return player.pos ? { type: "Feature", geometry: { type: "Point", coordinates: player.pos }, properties: { h: player.heading } } : empty;
+  const acc = Number.isFinite(player.acc) && player.acc > 15 ? Math.min(350, Math.round(player.acc)) : 0;
+  return player.pos ? { type: "Feature", geometry: { type: "Point", coordinates: player.pos }, properties: { h: player.heading, acc } } : empty;
 }
 function showPlayer() { map.getSource("player")?.setData(playerData()); syncRadar(); }
 function addPlayerLayer() {
@@ -1603,6 +1604,17 @@ function addPlayerLayer() {
   img.onload = () => {
     if (!map.hasImage("player")) map.addImage("player", img, { pixelRatio: 3 });
     map.addSource("player", { type: "geojson", data: playerData() });
+    // real-metre GPS accuracy ring: visible while GPS is warming up (>15 m), amber while coarse (>35 m)
+    map.addLayer({ id: "player-acc", type: "circle", source: "player",
+      paint: {
+        "circle-radius": ["interpolate", ["exponential", 2], ["zoom"], 10, ["*", ["get", "acc"], 0.0098], 20, ["*", ["get", "acc"], 10.05]],
+        "circle-color": ["case", [">", ["get", "acc"], 35], "#F2B544", "#FF3F9B"],
+        "circle-opacity": ["case", [">", ["get", "acc"], 0], 0.14, 0],
+        "circle-stroke-width": ["case", [">", ["get", "acc"], 0], 1.5, 0],
+        "circle-stroke-color": ["case", [">", ["get", "acc"], 35], "#F2B544", "#FF3F9B"],
+        "circle-stroke-opacity": ["case", [">", ["get", "acc"], 0], 0.45, 0],
+        "circle-pitch-alignment": "map",
+      } });
     map.addLayer({ id: "player-shadow", type: "circle", source: "player",
       paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 10, 17, 22], "circle-color": "#FF3F9B", "circle-opacity": 0.16, "circle-pitch-alignment": "map" } });
     map.addLayer({ id: "player", type: "symbol", source: "player",
@@ -2012,6 +2024,7 @@ function setRoute(r) {
     ...(r.walk || []).map((w) => ({ type: "Feature", geometry: { type: "LineString", coordinates: rounded(w) }, properties: { mode: "fuss" } })),
   ] } : empty;
   map.getSource("route")?.setData(fc);
+  setRouteGrad(null);
   // (the minimap is hidden while navigating: its copy of the route after the flight in, not a second map drawn in it)
   whenLanded(() => radar?.getSource("route")?.setData(fc));
   // (the roadworks: some tens of milliseconds on a phone for a long route, after the flight in)
@@ -9051,15 +9064,35 @@ const roughNote = (denied, place) => flash(tr(denied ? "Standort nicht freigegeb
   if (new URLSearchParams(location.hash.slice(1)).has("ungefaehr")) linkParam("ungefaehr");
   if (r) map.once("idle", () => roughNote(r[1] === "2", r[2].replace(/[\u0000-\u001f]/g, "").slice(0, 60)));
 }
-locBtn.addEventListener("click", () => {
-  locBtn.dataset.busy = "true";
-  // (not for the press the page makes itself at the start, when the position is already allowed, nor for "Mein
-  // Standort" in the route planner, which needs your real position: there the note as before)
-  const rough = !locBtn.noRough; locBtn.noRough = false;
+// live location watch + GPS warm-up status pill (continuous updates on the map, auto-pauses when tab is hidden)
+const gpsPill = Object.assign(document.createElement("div"), { id: "gpsStatus", className: "gps-pill", hidden: true });
+gpsPill.setAttribute("role", "status");
+document.body.append(gpsPill);
+let locWatch = 0, locActive = false, locFollow = false, locFixAt = 0, locPrevPos = null, locRoutePos = null, locWasWarming = false, gpsPillTimer = 0;
+function setGpsPill(state, text, autoHideMs = 0) {
+  clearTimeout(gpsPillTimer); gpsPillTimer = 0;
+  if (!state || nav.on) { gpsPill.hidden = true; return; }
+  gpsPill.dataset.state = state;
+  gpsPill.textContent = text;
+  gpsPill.hidden = false;
+  if (autoHideMs) gpsPillTimer = setTimeout(() => { gpsPill.hidden = true; }, autoHideMs);
+}
+function syncLocBtn() {
+  if (!locActive) { delete locBtn.dataset.state; delete locBtn.dataset.busy; return; }
+  delete locBtn.dataset.busy;
+  const coarse = !Number.isFinite(player.acc) || player.acc > 35;
+  locBtn.dataset.state = coarse ? "warming" : locFollow ? "follow" : "live";
+}
+function stopLocWatch() {
+  if (locWatch) { navigator.geolocation.clearWatch(locWatch); locWatch = 0; }
+}
+function startLocWatch(rough = false) {
+  if (locWatch || nav.on || !("geolocation" in navigator)) return;
+  let got = !!player.pos;
   const fail = async (err) => {
-    if (rough && await roughPlace(err.code === 1)) { delete locBtn.dataset.busy; return; }
-    delete locBtn.dataset.busy;
-    // inside the apps the permission belongs to the app, not to a browser, and the phone asks only once
+    stopLocWatch(); locActive = false; locFollow = false;
+    setGpsPill(null); syncLocBtn();
+    if (rough && await roughPlace(err.code === 1)) return;
     const locMsg = (k) => { const s = tr(k); return player.pos ? s : s.replace(/ oder zieh den Pfeil(?=\.)| Den Pfeil kannst du auch ziehen\./g, ""); };
     if (err.code === 1) flash(PHONE_APP
       ? locMsg("Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.")
@@ -9068,17 +9101,77 @@ locBtn.addEventListener("click", () => {
       : locMsg("Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil."));
     else flash(locMsg("Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil."));
   };
-  // a quick coarse fix first, then the precise one if it arrives
-  let got = false;
-  navigator.geolocation.getCurrentPosition((pos) => {
-    got = true; delete locBtn.dataset.busy;
+  const onPos = (pos, isQuick = false) => {
+    if (nav.on) return;
+    const p = [pos.coords.longitude, pos.coords.latitude];
+    const acc = Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : 60;
     exploredFix(pos);
-    placeMe([pos.coords.longitude, pos.coords.latitude]);
-    navigator.geolocation.getCurrentPosition((fine) => {
-      exploredFix(fine);
-      if (fine.coords.accuracy < pos.coords.accuracy && inside([fine.coords.longitude, fine.coords.latitude])) { player.pos = [fine.coords.longitude, fine.coords.latitude]; showPlayer(); updateRoute(); }
-    }, () => {}, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
-  }, (err) => { if (!got) fail(err); }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
+    // ignore a worse quick fix if a sharper live fix already arrived
+    if (isQuick && got && Number.isFinite(player.acc) && acc > player.acc) return;
+    if (!inside(p)) {
+      if (!got) { got = true; stopLocWatch(); locActive = false; locFollow = false; setGpsPill(null); syncLocBtn(); placeMe(p); }
+      return;
+    }
+    const first = !got;
+    got = true;
+    const now = Date.now();
+    const moved = locPrevPos ? dist(locPrevPos[0], locPrevPos[1], p[0], p[1]) : 999;
+    const spd = Number.isFinite(pos.coords.speed) && pos.coords.speed >= 0 ? pos.coords.speed : 0;
+    if (Number.isFinite(pos.coords.heading) && pos.coords.heading >= 0 && spd > 0.6) player.heading = pos.coords.heading;
+    else if (locPrevPos && moved >= 4 && acc <= 45) player.heading = bearingOf(locPrevPos, p);
+    player.pos = p; player.acc = acc; locFixAt = now;
+    if (moved >= 3 || !locPrevPos) locPrevPos = p;
+    if (acc <= 50) warmLast = { at: now, acc };
+    showPlayer();
+    if (!startPick) setStartField(tr("Mein Standort"));
+    if (first) {
+      map.flyTo({ center: p, zoom: Math.max(map.getZoom(), 16), duration: reduceMotion ? 0 : 1200 });
+      setTimeout(() => offlinePack(p, true), 4000);
+      locRoutePos = p;
+      updateRoute();
+    } else if (locFollow && !following && !riding && !flying && moved >= 2) {
+      map.easeTo({ center: p, duration: reduceMotion ? 0 : 600 });
+    }
+    if (!first && waypoint && !startPick && (!locRoutePos || dist(locRoutePos[0], locRoutePos[1], p[0], p[1]) > 35)) {
+      locRoutePos = p;
+      updateRoute();
+    }
+    if (acc > 35) {
+      locWasWarming = true;
+      setGpsPill("warming", tr("GPS wird genau (±{m} m)", { m: Math.round(acc) }));
+    } else if (locWasWarming) {
+      locWasWarming = false;
+      setGpsPill("locked", tr("GPS genau (±{m} m)", { m: Math.round(acc) }), 2000);
+    } else {
+      setGpsPill(null);
+    }
+    syncLocBtn();
+  };
+  locWatch = navigator.geolocation.watchPosition((pos) => onPos(pos, false), (err) => {
+    if (err.code === 1 || !got) fail(err);
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 3000 });
+  // immediate coarse fix so the map reacts in <0.5 s while high-accuracy GPS locks on
+  if (!got) {
+    navigator.geolocation.getCurrentPosition((pos) => onPos(pos, true), () => {}, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
+  }
+}
+map.on("dragstart", () => { if (locFollow) { locFollow = false; syncLocBtn(); } });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopLocWatch();
+  else if (locActive && !nav.on) startLocWatch(false);
+});
+locBtn.addEventListener("click", () => {
+  if (nav.on) { $("navRecenter")?.click(); return; }
+  const rough = !locBtn.noRough; locBtn.noRough = false;
+  locActive = true; locFollow = true;
+  if (player.pos && inside(player.pos) && Date.now() - locFixAt < 15000) {
+    map.flyTo({ center: player.pos, zoom: Math.max(map.getZoom(), 16), duration: reduceMotion ? 0 : 900 });
+  } else {
+    locWasWarming = true;
+    setGpsPill("searching", tr("Standort wird gesucht..."));
+  }
+  syncLocBtn();
+  startLocWatch(rough);
 });
 
 
@@ -11720,8 +11813,25 @@ function afterFlight() {
   };
   setTimeout(() => requestAnimationFrame(next), 400);
 }
-const glide = { pos: null, s: 0, i: 0, mode: null, off: [0, 0], h: 0, t: 0, raf: 0, prevTs: 0, text: 0, trimAt: 0, trimS: -1,
+const glide = { pos: null, s: 0, i: 0, mode: null, off: [0, 0], h: 0, t: 0, raf: 0, prevTs: 0, text: 0, trimAt: 0, trimS: -1, gradP: -1,
   zoom: null, pitch: null, camH: null, blend: 1, from: null, cam: null, px: 0, hidden: true };
+// zero-lag GPU route trimming for car & bike navigation (updates in the exact same frame as puck.setLngLat)
+function setRouteGrad(prog) {
+  if (prog == null || prog <= 1e-5) {
+    if (glide.gradP !== -1) {
+      glide.gradP = -1;
+      if (map.getLayer("route")) map.setPaintProperty("route", "line-gradient", null);
+      if (map.getLayer("route-casing")) map.setPaintProperty("route-casing", "line-gradient", null);
+    }
+    return;
+  }
+  const p = Math.min(0.999999, Math.max(0.00001, prog));
+  if (Math.abs(p - glide.gradP) < 1e-5) return;
+  glide.gradP = p;
+  const col = nav.profile === "bike" ? "#1FA37A" : C.route;
+  if (map.getLayer("route")) map.setPaintProperty("route", "line-gradient", ["step", ["line-progress"], "rgba(0,0,0,0)", p, col]);
+  if (map.getLayer("route-casing")) map.setPaintProperty("route-casing", "line-gradient", ["step", ["line-progress"], "rgba(0,0,0,0)", p, "#FFFFFF"]);
+}
 const A1 = 1.1, A2 = 2.6;
 const aheadOf = (v, a) => (a <= A1 ? v * a : a >= A2 ? v * (A1 + (A2 - A1) / 2) : v * (a - (a - A1) ** 2 / (2 * (A2 - A1))));
 const speedAt = (v, a) => (a <= A1 ? v : a >= A2 ? 0 : (v * (A2 - a)) / (A2 - A1));
@@ -11788,17 +11898,18 @@ function stepGlide(dt, now) {
 function navTexts(now) {
   if (!nav.route || nav.reroute) return;
   const t = performance.now();
-  if (!now && t - glide.text < 250) return;
+  const minMs = nav.profile === "foot" ? 100 : 250;
+  if (!now && t - glide.text < minMs) return;
   glide.text = t;
   const s = glide.mode === "route" ? glide.s : nav.done ?? 0, total = nav.cum[nav.cum.length - 1];
   setText("navIn", fmtDist(Math.max(0, (nav.next ? nav.next.at : total) - s)));
-  if (glide.mode === "route" && Math.abs(s - glide.trimS) > 3) {
+  // car & bike lines trim on the GPU at 60 fps in navFrame (setRouteGrad); foot mode uses symbol dots so trim at exact s
+  if (nav.profile === "foot" && glide.mode === "route" && Math.abs(s - glide.trimS) > 1) {
     glide.trimS = s;
-    const r = routeAt(Math.max(0, s - 3), 0), mode = nav.profile === "foot" ? "fuss" : nav.profile === "bike" ? "rad" : "auto";
-    const fc = { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "LineString", coordinates: [r.p, ...nav.route.line.slice(r.i + 1)] }, properties: { mode } },
+    const r = routeAt(Math.max(0, s), 0);
+    const fc = { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "LineString", coordinates: [r.p, ...nav.route.line.slice(r.i + 1)] }, properties: { mode: "fuss" } },
       ...(nav.route.walk || []).map((w) => ({ type: "Feature", geometry: { type: "LineString", coordinates: w }, properties: { mode: "fuss" } }))] };
     map.getSource("route")?.setData(fc);
-    // (not the minimap's: it is hidden while navigating, and each copy is a second map's work)
   }
 }
 function navFrame(ts) {
@@ -11887,6 +11998,11 @@ function navFrame(ts) {
   if (lp.lng !== p[0] || lp.lat !== p[1]) puck.setLngLat(p);
   navEdge(nav.follow ? null : p);
   if (Math.abs(angleTo(puck.getRotation(), glide.h)) > 0.05) puck.setRotation(glide.h);
+  // trim car & bike route line right at the puck center on the GPU in this exact frame (0 px lag!)
+  if (nav.route && !nav.reroute && nav.profile !== "foot" && glide.mode === "route") {
+    const total = nav.cum[nav.cum.length - 1];
+    if (total > 0) setRouteGrad(glide.s / total);
+  }
   // (drawn now, in this frame, with the marker: asked for, the map would draw it one frame later. What the map itself
   // asked for meanwhile (a tile came in, a label fades) is held by the gate and drawn with this frame: drawn on
   // its own it came between two of the camera's frames, up to sixty frames a second with every other one the same view)
@@ -11943,16 +12059,21 @@ function onFix(pos) {
   nav.trail = (nav.trail || []).filter((x) => now - x.t < 5000);
   nav.trail.push({ p, t: now });
   const old = nav.trail[0], span = (now - old.t) / 1000, moved = dist(old.p[0], old.p[1], p[0], p[1]);
+  const foot = nav.profile === "foot";
+  const minMove = foot ? Math.max(3, Math.min(10, acc * 0.35)) : Math.max(5, acc / 2);
   let v = Number.isFinite(c.speed) && c.speed >= 0 ? c.speed : null;
-  if (v === null) v = span >= 1.5 ? (moved < Math.max(5, acc / 2) ? 0 : Math.min(70, moved / span)) : prev?.v ?? 0;
-  // standing (a red light): fixes within what the GPS wanders around the spot keep the dot there
-  if (v < 0.8) {
-    if (nav.anchor && dist(nav.anchor[0], nav.anchor[1], p[0], p[1]) < Math.max(6, Math.min(25, acc))) { p = nav.anchor; v = 0; }
+  if (v === null) v = span >= 1.5 ? (moved < minMove ? 0 : Math.min(70, moved / span)) : prev?.v ?? 0;
+  // standing (a red light): fixes within what the GPS wanders around the spot keep the dot there (tighter on foot so walking reacts right away)
+  const stopV = foot ? 0.45 : 0.8;
+  const anchorR = foot ? Math.max(4, Math.min(12, acc * 0.4)) : Math.max(6, Math.min(25, acc));
+  if (v < stopV) {
+    if (nav.anchor && dist(nav.anchor[0], nav.anchor[1], p[0], p[1]) < anchorR) { p = nav.anchor; v = 0; }
     else nav.anchor = p;
   } else nav.anchor = null;
-  const h = Number.isFinite(c.heading) && v > 1.2 ? c.heading : v > 0.5 && moved > 5 ? bearingOf(old.p, p) : null;
+  const h = Number.isFinite(c.heading) && v > (foot ? 0.8 : 1.2) ? c.heading : v > (foot ? 0.35 : 0.5) && moved > (foot ? 3 : 5) ? bearingOf(old.p, p) : null;
   nav.fix = { p, v, h, t: now, acc };
-  player.pos = p;
+  player.pos = p; player.acc = acc;
+  map.getSource("player")?.setData(playerData());
   if (nav.profile === "car" && Number.isFinite(c.speed) && c.speed * 3.6 > 140 && wanted < 2) setWanted(wanted + 1, tr("Zu schnell"));
   if (!nav.route) { if (!nav.planning) navOrigin(p, acc); return; }
   snapFix(nav.fix);
@@ -11961,7 +12082,7 @@ function onFix(pos) {
     nav.coarse = false;
     if (nav.fix.s == null && nav.reroute !== "busy") { reroute(true); return; }
   }
-  if ($("navGps").hidden === false) navClock();
+  if ($("navGps").hidden === false || acc > 35 || nav.coarse) navClock();
   navUpdate();
 }
 // the route from the first position there is (the phone's last known one is good enough to start): the precise
@@ -12016,8 +12137,16 @@ function navClock() {
   }
   const age = nav.lastFix ? (now - nav.lastFix) / 1000 : null;
   const lost = !!nav.route && (age === null || age > 4);
-  $("navGps").hidden = !lost;
-  if (lost) setText("navGps", tr("GPS sucht, {n} s", { n: age === null ? since : Math.round(age) }));
+  const accNow = nav.fix?.acc;
+  const warming = !!nav.route && !lost && (nav.coarse || (Number.isFinite(accNow) && accNow > 35));
+  $("navGps").hidden = !(lost || warming);
+  if (lost) {
+    $("navGps").dataset.state = "lost";
+    setText("navGps", tr("GPS sucht, {n} s", { n: age === null ? since : Math.round(age) }));
+  } else if (warming) {
+    $("navGps").dataset.state = "warming";
+    setText("navGps", tr("GPS wird genau (±{m} m)", { m: Math.round(Number.isFinite(accNow) ? accNow : 50) }));
+  }
   if (Date.now() - (nav.beat || 0) > 10000) navSave();
 }
 // no position: one message, one thing to do
@@ -12091,11 +12220,13 @@ async function startNav() {
   // (a fix from the GPS getting ready in the last 15 s is precise: no second plan needed)
   const ready = warmLast && Date.now() - warmLast.at < 15000 ? warmLast.acc : 1e9;
   gpsWarm(false);
+  stopLocWatch();
+  setGpsPill(null);
   nav.profile = navProfile();
   nav.fps = localStorage.getItem("tv-fps") || "30";
   Object.assign(nav, { on: true, route: null, fix: null, anchor: null, trail: [], lastFix: 0, gpsStart: performance.now(), coarse: false, planning: false,
     reroute: null, next: null, done: undefined, off: 0, zoomOff: 0, pinchAt: 0, follow: true, lastReroute: 0 });
-  Object.assign(glide, { pos: null, mode: null, s: 0, i: 0, off: [0, 0], zoom: null, pitch: null, camH: null, blend: 0, intro: null, from: map.getCenter().toArray(), cam: null, trimS: -1 });
+  Object.assign(glide, { pos: null, mode: null, s: 0, i: 0, off: [0, 0], zoom: null, pitch: null, camH: null, blend: 0, intro: null, from: map.getCenter().toArray(), cam: null, trimS: -1, gradP: -1 });
   voice.said.clear();
   document.body.classList.add("navigating");
   navTilt = true; setBuildings();
@@ -12162,7 +12293,9 @@ function stopNav(arrived = false, fromApp = false) {
   if (!following && !riding) followGate(false);
   clearInterval(nav.clock);
   puck.remove(); glide.hidden = true; glide.padTop = null; navEdge(null);
+  setRouteGrad(null);
   showPlayer();
+  if (locActive && !document.hidden) startLocWatch(false);
   $("navRecenter").hidden = true; $("navGps").hidden = true; $("navNote").hidden = true;
   navigator.geolocation.clearWatch(nav.watch); nav.watch = 0;
   document.body.classList.remove("navigating");
