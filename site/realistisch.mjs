@@ -37,32 +37,72 @@ export function sunAt(lat, lon, date = new Date()) {
 }
 
 /* the night side of the earth, for the view far out (several time zones at once): where the sun stands lower than h
-   degrees, a cap round the point opposite the sun, ring of [lon, lat]; a cap over a pole is closed along it (the
-   longitudes unwrapped, MapLibre draws past 180 in the next copy of the world) */
-export function nightCap(h, date = new Date()) {
+   degrees. Always strictly inside [-180, +180] x [-85.051, +85.051] (as GeoJSON MultiPolygon rings) so MapLibre's
+   globe projection never clips longitudes > 180 or degenerates at +-90 when spinning the globe. */
+const wrap180 = (x) => ((x % 360) + 540) % 360 - 180;
+function subsolar(date) {
   const d = date.getTime() / 86400000 - 10957.5;
   const g = (357.529 + 0.98560028 * d) * R, L = (280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * R, e = (23.439 - 0.00000036 * d) * R;
   const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L));
-  // (the sun stands overhead where the hour angle is 0)
-  const subLon = ((ra / R - ((18.697374558 + 24.06570982441908 * d) % 24) * 15) % 360 + 540) % 360 - 180;
-  const cLat = -dec, cLon = subLon + 180, rho = (90 + h) * R, out = [];
-  let prev = null;
-  for (let i = 0; i <= 180; i++) {
-    const b = (i / 180) * 2 * Math.PI;
-    const lat = Math.asin(Math.sin(cLat) * Math.cos(rho) + Math.cos(cLat) * Math.sin(rho) * Math.cos(b));
-    let lon = cLon + Math.atan2(Math.sin(b) * Math.sin(rho) * Math.cos(cLat), Math.cos(rho) - Math.sin(cLat) * Math.sin(lat)) / R;
-    if (prev != null) while (lon - prev > 180) lon -= 360; while (prev != null && prev - lon > 180) lon += 360;
-    prev = lon; out.push([lon, lat / R]);
-  }
-  // (the ring went once round in longitude: the cap holds a pole, the one on the side of its middle)
-  if (Math.abs(out[out.length - 1][0] - out[0][0]) > 180) {
-    const pole = cLat > 0 ? 90 : -90, a = out[0][0], z = out[out.length - 1][0];
-    out.push([z, pole], [a, pole], out[0]);
-  }
-  return out;
+  const gmst = ((18.697374558 + 24.06570982441908 * d) % 24) * 15;
+  return { lat: dec / R, lon: wrap180(ra / R - gmst) };
 }
-const NIGHT_BANDS = [[0, 0.18], [-6, 0.22], [-12, 0.2], [-18, 0.18]];
-const nightData = (date) => ({ type: "FeatureCollection", features: NIGHT_BANDS.map(([h]) => ({ type: "Feature", properties: { h }, geometry: { type: "Polygon", coordinates: [nightCap(h, date)] } })) });
+// Convert the exact astronomical subsolar point into MapLibre's light.position [r, az, polar] for anchor:"map" so
+// the globe's 3D Rayleigh atmosphere shader and the earth-locked real-night shadow share the exact same sun position
+// and stay 100% locked to Earth when spinning the globe.
+export function globeSunPos(date = new Date()) {
+  const s = subsolar(date), la = s.lat * R, lo = s.lon * R;
+  const x = -Math.sin(lo) * Math.cos(la), y = -Math.sin(la), z = -Math.cos(lo) * Math.cos(la);
+  const pol = Math.acos(Math.max(-1, Math.min(1, z))) / R;
+  const az = ((Math.atan2(-x, y) / R) + 360) % 360;
+  return [1.5, +az.toFixed(2), +pol.toFixed(2)];
+}
+export function nightPolys(h, date = new Date()) {
+  const s = subsolar(date), sLat = s.lat * R, sLon = s.lon * R, sh = Math.sin(h * R);
+  const POLE = 85.0511, clampLat = (v) => Math.max(-POLE, Math.min(POLE, v));
+  const norm = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+  if (Math.abs(s.lat) > Math.abs(h) + 0.02) {
+    const northDark = s.lat < 0, poleLat = northDark ? POLE : -POLE, ring = [];
+    for (let i = 0; i <= 180; i++) {
+      const lon = -180 + i * 2, dLon = lon * R - sLon;
+      const A = Math.sin(sLat), B = Math.cos(sLat) * Math.cos(dLon), M = Math.hypot(A, B);
+      const ratio = Math.max(-1, Math.min(1, sh / M)), alpha = Math.atan2(B, A);
+      const c1 = norm(Math.asin(ratio) - alpha), c2 = norm(Math.PI - Math.asin(ratio) - alpha);
+      ring.push([lon, clampLat((Math.abs(c1) <= Math.PI / 2 + 1e-6 ? c1 : c2) / R)]);
+    }
+    if (northDark) ring.push([180, poleLat], [-180, poleLat], ring[0]);
+    else { ring.reverse(); ring.push([-180, poleLat], [180, poleLat], ring[0]); }
+    return [[ring]];
+  }
+  const segs = [];
+  let cur = null;
+  for (let i = 0; i <= 360; i++) {
+    const lon = -180 + i, dLon = lon * R - sLon;
+    const A = Math.sin(sLat), B = Math.cos(sLat) * Math.cos(dLon), M = Math.hypot(A, B);
+    const testMid = -Math.asin(Math.max(-1, Math.min(1, A / (M || 1))));
+    if (Math.min(A, -A, A * Math.sin(testMid) + B * Math.cos(testMid)) >= sh - 1e-9) { if (cur) { segs.push(cur); cur = null; } continue; }
+    let lo = -POLE, hi = POLE;
+    if (Math.abs(sh) < M) {
+      const alpha = Math.atan2(B, A);
+      const roots = [norm(Math.asin(sh / M) - alpha), norm(Math.PI - Math.asin(sh / M) - alpha)]
+        .filter((x) => Math.abs(x) <= Math.PI / 2 + 1e-6).map((x) => clampLat(x / R)).sort((a, b) => a - b);
+      if (roots.length === 2) {
+        const mid = ((roots[0] + roots[1]) / 2) * R;
+        if (A * Math.sin(mid) + B * Math.cos(mid) <= sh) { lo = roots[0]; hi = roots[1]; }
+      } else if (roots.length === 1) { if (A <= sh) lo = roots[0]; else hi = roots[0]; }
+    }
+    (cur ||= []).push([lon, lo, hi]);
+  }
+  if (cur) segs.push(cur);
+  return segs.filter((seg) => seg.length >= 2).map((seg) => {
+    const ring = [...seg.map(([x, lo]) => [x, lo]), ...seg.slice().reverse().map(([x, , hi]) => [x, hi])];
+    ring.push(ring[0]);
+    return [ring];
+  });
+}
+export function nightCap(h, date = new Date()) { return nightPolys(h, date)[0]?.[0] || []; }
+const NIGHT_BANDS = [[0, 0.20], [-6, 0.24], [-12, 0.24], [-18, 0.22]];
+const nightData = (date) => ({ type: "FeatureCollection", features: NIGHT_BANDS.map(([h]) => ({ type: "Feature", properties: { h }, geometry: { type: "MultiPolygon", coordinates: nightPolys(h, date) } })) });
 
 // the hours of the day by the sun's height: sky above, horizon, haze, photo brightness & saturation, directional light
 // strength, sun colour, and water colour (reflecting sky & sun angle)
@@ -703,11 +743,17 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
   function daylight(force = false) {
     if (!state.on) return;
     const c = map.getCenter(), z = map.getZoom();
+    // On the globe far out (z <= 7.2, outside ego/fly), Earth's day/night comes solely from the earth-locked
+    // real-night terminator bands so spinning the globe NEVER shifts the sun shadow, light or ocean colour!
+    const globeView = world && !state.view && !state.fly && z <= 7.2;
     // (?test: window.__realSun = { el, az } sets the sun, window.__ck3sun shifts the clock as it does for the cockpit)
     const t = typeof window !== "undefined" && window.__realSun;
-    state.sun = t || sunAt(c.lat, c.lng, new Date(now() + ((typeof window !== "undefined" && window.__ck3sun) || 0)));
-    const h = (state.hour = hourOf(state.sun.el));
-    const dk = `${Math.round(state.sun.el * 2)}|${Math.round(state.sun.az)}|${state.view || ""}|${state.fly || ""}|${keyed() ? 1 : 0}|${z > 9 ? 1 : 0}`;
+    const sunDate = new Date(now() + ((typeof window !== "undefined" && window.__ck3sun) || 0));
+    state.sun = t || sunAt(c.lat, c.lng, sunDate);
+    const h = (state.hour = globeView ? hourOf(35) : hourOf(state.sun.el));
+    const dk = globeView
+      ? `globe|${keyed() ? 1 : 0}|${Math.floor(sunDate.getTime() / 60000)}`
+      : `${Math.round(state.sun.el * 2)}|${Math.round(state.sun.az)}|${state.view || ""}|${state.fly || ""}|${keyed() ? 1 : 0}|${z > 9 ? 1 : 0}`;
     if (!force && dk === dayKey) return;
     dayKey = dk;
     // (the drawn streets, facades and walls follow in steps of 15 %: each step is drawn once, see boden.mjs palOf)
@@ -719,14 +765,18 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
       map.setSky?.({ "sky-color": hex(h.sky), "horizon-color": hex(h.horizon), "fog-color": hex(h.fog), "sky-horizon-blend": 0.72, "horizon-fog-blend": 0.82,
         "fog-ground-blend": near ? 0.82 : state.fly ? 0.9 : 0.62, "atmosphere-blend": near ? 0.25 : 0.42 });
     } else {
-      // realistic blue Earth atmosphere halo in space for the globe
-      map.setSky?.({ "sky-color": "#050B18", "horizon-color": "#5DA8FF", "fog-color": "#7CC0FF", "horizon-fog-blend": 0.55, "sky-horizon-blend": 0.82,
-        "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 0.9, 5, 0.9, 7, 0] });
+      // Subtle physical Rayleigh atmosphere aligned to the real astronomical sun via globeSunPos(sunDate)
+      map.setSky?.({ "sky-color": "#040814", "horizon-color": "#26598E", "fog-color": "#1E4B7A", "horizon-fog-blend": 0.45, "sky-horizon-blend": 0.88,
+        "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 0.34, 5, 0.34, 7, 0] });
     }
-    // keep directional light neutral white while photo roof keying is active (ROOF_FS checks c.r == c.b on the magenta
-    // key colour; a coloured directional light shifts R away from B during golden hour)
-    try { map.setLight({ anchor: "map", color: keyed() ? "#FFFFFF" : hex(h.lightColor), intensity: h.light, position: [1.5, state.sun.az, Math.max(15, Math.min(72, 90 - state.sun.el))] }); } catch { /* as it was */ }
-    // water reflects sky and sun angle
+    // On the globe far out, place MapLibre's light at the exact earth-locked astronomical subsolar point (so the 3D
+    // atmosphere glow matches the real-night terminator and never shifts when rotating the globe); local sun zoomed in.
+    try {
+      map.setLight(globeView
+        ? { anchor: "map", color: "#FFFFFF", intensity: 0.22, position: globeSunPos(sunDate) }
+        : { anchor: "map", color: keyed() ? "#FFFFFF" : hex(h.lightColor), intensity: h.light, position: [1.5, state.sun.az, Math.max(15, Math.min(72, 90 - state.sun.el))] });
+    } catch { /* as it was */ }
+    // water reflects sky and sun angle (steady daylight ocean colour on the globe far out)
     if (h.water) {
       const wc = hex(h.water);
       if (map.getLayer("wasser")) map.setPaintProperty("wasser", "fill-color", wc);
@@ -742,7 +792,7 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     const tNow = performance.now();
     if (z <= 9 && map.getSource("real-night") && (force || tNow - nightGeoAt > 60000)) {
       nightGeoAt = tNow;
-      map.getSource("real-night").setData(nightData(new Date(now() + ((typeof window !== "undefined" && window.__ck3sun) || 0))));
+      map.getSource("real-night").setData(nightData(sunDate));
     }
     if (map.getLayer("real-aussen")) map.setPaintProperty("real-aussen", "fill-color", hex(rgb(outside.color).map((v) => v * h.bright)));
   }

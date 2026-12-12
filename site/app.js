@@ -1327,7 +1327,35 @@ function buildLegend() {
   parkBtn.title = tr("Aktuellen Standort als Parkplatz merken oder zum Auto navigieren");
   parkBtn.addEventListener("click", () => handleParkPinClick());
   quick.append(openBtn, parkBtn);
-  list.append(quick, all, favLegend(), eventsLegend());
+  let liveCitiesProm = null, liveCitiesOpener = null;
+  function openLiveCities(openerEl) {
+    liveCitiesOpener = openerEl || null;
+    (liveCitiesProm ??= import(`./live-cities.mjs?v=${V}`).then((m) => m.setup({
+      makeSheet, map, tr, locale: LOCALE, placeName, feeds: FEEDS, world: WORLD,
+      currentSlug: () => worldHere || CITY.slug,
+      css: `/live-cities.css?v=${V}`,
+      opener: () => liveCitiesOpener,
+      onSources: () => $("creditToggle")?.click(),
+      onPick: (e) => {
+        if (!WORLD || e.isWien) return false;
+        if (innerWidth < 900) { legend.dataset.open = "false"; $("legendToggle")?.setAttribute("aria-expanded", "false"); }
+        map.flyTo({ center: e.start, zoom: innerWidth < 640 ? e.zoom - 1 : e.zoom, pitch: innerWidth < 640 ? 0 : 56, bearing: innerWidth < 640 ? 0 : -22, duration: reduceMotion ? 0 : 3200, curve: 1.4, essential: true });
+        history.replaceState(history.state, "", `/${e.slug}${location.search}${location.hash}`);
+        return true;
+      },
+    }))).then((api) => api.open());
+  }
+  const liveCount = 1 + Object.values(FEEDS).filter((f) => f.page === "world").length;
+  const liveRow = document.createElement("li");
+  const liveBtn = document.createElement("button");
+  liveBtn.type = "button"; liveBtn.className = "kind legend-live-btn"; liveBtn.id = "liveCitiesBtn";
+  const ldot = document.createElement("span"); ldot.className = "dot";
+  const llbl = document.createElement("span"); llbl.className = "label"; llbl.textContent = tr("Live-Öffis weltweit");
+  const lbg = document.createElement("span"); lbg.className = "live-badge"; lbg.textContent = `${liveCount} ›`;
+  liveBtn.append(ldot, llbl, lbg);
+  liveBtn.addEventListener("click", () => openLiveCities(liveBtn));
+  liveRow.append(liveBtn);
+  list.append(quick, all, favLegend(), eventsLegend(), liveRow);
   syncParkedPin();
   renderFavList();
   const cityLinks = () => {
@@ -1350,92 +1378,6 @@ function buildLegend() {
       a.append(dot, t); li.append(a); return li;
     });
     list.append(h, ...items);
-    // the capitals whose Öffis move live (feeds.json): each on maps.nenaj.at/<city>, its dot in its operator's
-    // colour, the source's name where the other rows have their counts; on the world page a click flies there
-    const live = Object.entries(FEEDS).filter(([, f]) => f.page === "world");
-    if (!live.length) return;
-    const regionOf = ([, f]) => {
-      if (f.region) return f.region;
-      const lon = f.start?.[0] ?? 0, lat = f.start?.[1] ?? 0;
-      if (lon < -25) return "Öffis in Amerika";
-      if (lon >= 105 && lat < -10) return "Öffis in Ozeanien";
-      if (lon >= -25 && lon < 55 && lat < 35) return "Öffis in Afrika";
-      if (lon > 45) return "Öffis in Asien";
-      return "Öffis in Europa";
-    };
-    const collapsible = live.length > 18;
-    const focusRegion = FOCUS?.slug && FEEDS[FOCUS.slug] ? regionOf([FOCUS.slug, FEEDS[FOCUS.slug]]) : null;
-    const sections = [];
-    if (collapsible) {
-      const fli = document.createElement("li"); fli.className = "live-filter-row";
-      const inp = document.createElement("input");
-      inp.type = "search"; inp.className = "live-filter";
-      inp.placeholder = tr("Live-Städte filtern…");
-      inp.setAttribute("aria-label", tr("Live-Städte filtern…"));
-      inp.autocomplete = "off"; inp.spellcheck = false;
-      inp.addEventListener("input", () => {
-        const q = inp.value.trim().toLowerCase();
-        for (const sec of sections) {
-          let shown = 0;
-          for (const it of sec.items) {
-            const ok = !q || it.key.includes(q);
-            it.li.hidden = q ? !ok : !sec.open;
-            if (ok) shown++;
-          }
-          sec.lh.hidden = !!q && !shown;
-          sec.cnt.textContent = q ? `${shown}/${sec.items.length}` : String(sec.items.length);
-          sec.btn.setAttribute("aria-expanded", String(q ? shown > 0 : sec.open));
-        }
-      });
-      fli.append(inp);
-      list.append(fli);
-    }
-    for (const region of ["Öffis in Europa", "Öffis in Amerika", "Öffis in Asien", "Öffis in Ozeanien", "Öffis in Afrika"]) {
-      const part = live.filter((e) => regionOf(e) === region).sort(([, a], [, b]) => placeName(a.name).localeCompare(placeName(b.name), LOCALE, { sensitivity: "base" }));
-      if (!part.length) continue;
-      const open = !collapsible || region === "Öffis in Europa" || region === focusRegion;
-      const lh = document.createElement("li"); lh.className = "group is-live";
-      const cnt = document.createElement("span"); cnt.className = "live-count"; cnt.textContent = String(part.length);
-      let btn = null;
-      const items = part.map(([slug, f]) => {
-        const li = document.createElement("li"), a = document.createElement("a");
-        if (!open) li.hidden = true;
-        a.className = "kind city-link is-live"; a.href = `/${slug}`;
-        if (FOCUS?.slug === slug) a.dataset.here = "1";
-        if (WORLD) a.addEventListener("click", (e) => {
-          if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
-          e.preventDefault();
-          map.flyTo({ center: f.start, zoom: innerWidth < 640 ? f.zoom - 1 : f.zoom, pitch: innerWidth < 640 ? 0 : 56, bearing: innerWidth < 640 ? 0 : -22, duration: reduceMotion ? 0 : 3200, curve: 1.4, essential: true });
-          history.replaceState(history.state, "", `/${slug}${location.search}${location.hash}`);
-          for (const x of list.querySelectorAll(".city-link.is-live")) x.dataset.here = x === a ? "1" : "";
-        });
-        const dot = document.createElement("span"); dot.className = "dot"; dot.style.setProperty("--op", f.colours?.bus || "#FF3D8F");
-        const label = placeName(f.name);
-        const t = document.createElement("span"); t.className = "label"; t.textContent = label;
-        const n = document.createElement("span"); n.className = "n"; n.textContent = f.source || "";
-        a.append(dot, t, n); li.append(a);
-        return { li, key: `${label} ${f.name} ${slug} ${f.source || ""}`.toLowerCase() };
-      });
-      if (collapsible) {
-        btn = document.createElement("button"); btn.type = "button"; btn.className = "live-group-btn";
-        btn.setAttribute("aria-expanded", String(open));
-        const lbl = document.createElement("span"); lbl.textContent = tr(region);
-        btn.append(lbl, cnt);
-        const sec = { lh, btn, cnt, items, open };
-        btn.addEventListener("click", () => {
-          sec.open = !sec.open;
-          btn.setAttribute("aria-expanded", String(sec.open));
-          for (const it of sec.items) it.li.hidden = !sec.open;
-        });
-        lh.append(btn);
-        sections.push(sec);
-      } else {
-        const lbl = document.createElement("span"); lbl.textContent = tr(region);
-        lh.classList.add("is-live-row");
-        lh.append(lbl, cnt);
-      }
-      list.append(lh, ...items.map((it) => it.li));
-    }
   };
   if (TILE_MODE) cityLinks();
   GROUPS.forEach((g, gi) => {
@@ -15177,3 +15119,138 @@ function textWidth(text, px, spacing) {
 }
 // the country names' size follows the window (clamp(13px, 1.25vw, 19px) in the stylesheet)
 const countrySize = () => Math.max(13, Math.min(19, innerWidth * 0.0125));
+
+// Live-Öffis Pins on the Globe (WORLD): operator-coloured dots with a subtle halo so visitors immediately spot
+// every city with live public transit while spinning the Earth, plus a compact preview card & top discovery pill.
+if (WORLD) {
+  const liveFeatures = [
+    {
+      type: "Feature",
+      properties: { slug: "wien", name: placeName("Wien"), source: "Wiener Linien", colour: "#E3000F", modes: "U,S,Bim,Bus", zoom: 15.4, isWien: 1 },
+      geometry: { type: "Point", coordinates: [16.3725, 48.2085] },
+    },
+    ...Object.entries(FEEDS).filter(([, f]) => f.page === "world" && Array.isArray(f.start)).map(([slug, f]) => {
+      const m = [];
+      if ((f.modes || []).includes(1)) m.push("U");
+      if ((f.modes || []).includes(2)) m.push("S");
+      if ((f.modes || []).includes(0)) m.push(tr("Bim"));
+      if ((f.modes || []).includes(3)) m.push("Bus");
+      return {
+        type: "Feature",
+        properties: { slug, name: placeName(f.name), source: f.source || "", colour: f.colours?.bus || f.colours?.tram || "#FF3D8F", modes: m.join(","), zoom: f.zoom || 15.4, isWien: 0 },
+        geometry: { type: "Point", coordinates: f.start },
+      };
+    }),
+  ];
+
+  // Compact globe discovery pill beside the top-left WELT header when zoomed out on the globe
+  const globePill = document.createElement("button");
+  globePill.type = "button"; globePill.className = "live-globe-pill"; globePill.id = "liveGlobePill";
+  globePill.hidden = true;
+  const gpDot = document.createElement("span"); gpDot.className = "gp-dot";
+  const gpTxt = document.createElement("span"); gpTxt.className = "gp-txt";
+  gpTxt.textContent = `${liveFeatures.length} ${tr("Live-Öffis-Städte")}`;
+  const gpGo = document.createElement("span"); gpGo.className = "gp-go"; gpGo.textContent = `${tr("Entdecken")} ›`;
+  globePill.append(gpDot, gpTxt, gpGo);
+  globePill.addEventListener("click", () => $("liveCitiesBtn")?.click());
+  ($("app") || document.body).append(globePill);
+
+  const syncGlobePill = () => {
+    const show = map.getZoom() < 6.8 && legend.dataset.open !== "true";
+    globePill.hidden = !show;
+    if (show) {
+      const r = $("legendToggle")?.getBoundingClientRect();
+      if (r?.width) globePill.style.left = `${Math.round(r.right + 8)}px`;
+    }
+  };
+  map.on("zoom", syncGlobePill);
+  addEventListener("resize", syncGlobePill);
+  $("legendToggle")?.addEventListener("click", () => setTimeout(syncGlobePill, 0));
+
+  // Floating preview popover for clicked live transit pin
+  const pop = document.createElement("div");
+  pop.className = "live-pin-pop"; pop.id = "livePinPop"; pop.hidden = true;
+  ($("app") || document.body).append(pop);
+  const closePop = () => { pop.hidden = true; };
+
+  const openPinPop = (props, coords) => {
+    pop.textContent = "";
+    const top = document.createElement("div"); top.className = "lpp-head";
+    const left = document.createElement("div"); left.className = "lpp-title";
+    const dot = document.createElement("span"); dot.className = "lpp-dot"; dot.style.setProperty("--op", props.colour);
+    const h = document.createElement("strong"); h.textContent = props.name;
+    left.append(dot, h);
+    const badge = document.createElement("span"); badge.className = "lpp-live"; badge.textContent = "LIVE";
+    top.append(left, badge);
+
+    const sub = document.createElement("p"); sub.className = "lpp-sub";
+    sub.textContent = props.source;
+
+    const tags = document.createElement("div"); tags.className = "lpp-modes";
+    for (const m of String(props.modes || "").split(",").filter(Boolean)) {
+      const sp = document.createElement("span"); sp.className = "lpp-mode"; sp.textContent = m;
+      tags.append(sp);
+    }
+
+    const cta = document.createElement("a"); cta.className = "lpp-cta"; cta.href = `/${props.slug}`;
+    cta.textContent = `${tr("Nach {city} fliegen", { city: props.name })} ›`;
+    cta.addEventListener("click", (ev) => {
+      if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button) return;
+      closePop();
+      if (props.isWien) return;
+      ev.preventDefault();
+      const z = Number(props.zoom) || 15.4;
+      map.flyTo({ center: coords, zoom: innerWidth < 640 ? z - 1 : z, pitch: innerWidth < 640 ? 0 : 56, bearing: innerWidth < 640 ? 0 : -22, duration: reduceMotion ? 0 : 3200, curve: 1.4, essential: true });
+      history.replaceState(history.state, "", `/${props.slug}${location.search}${location.hash}`);
+    });
+
+    pop.append(top, sub, tags, cta);
+    pop.hidden = false;
+    const pt = map.project(coords);
+    const w = 264, hPop = pop.offsetHeight || 156;
+    const x = Math.max(12, Math.min(innerWidth - w - 12, pt.x + 16));
+    const y = Math.max(64, Math.min(innerHeight - hPop - 48, pt.y - hPop / 2));
+    pop.style.left = `${Math.round(x)}px`;
+    pop.style.top = `${Math.round(y)}px`;
+  };
+
+  const addLivePins = () => {
+    if (map.getSource("live-cities")) return;
+    map.addSource("live-cities", { type: "geojson", data: { type: "FeatureCollection", features: liveFeatures } });
+    map.addLayer({
+      id: "live-cities-halo", type: "circle", source: "live-cities", maxzoom: 11,
+      paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 9, 6, 13, 10, 15],
+        "circle-color": ["get", "colour"],
+        "circle-opacity": ["interpolate", ["linear"], ["zoom"], 1.5, 0.28, 9.5, 0.24, 11, 0],
+        "circle-blur": 0.45,
+      },
+    });
+    map.addLayer({
+      id: "live-cities-dot", type: "circle", source: "live-cities", maxzoom: 11,
+      paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 4.5, 6, 6.5, 10, 7.5],
+        "circle-color": ["get", "colour"],
+        "circle-stroke-color": "#FFFFFF",
+        "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 1.5, 1.8, 6, 2.4],
+        "circle-opacity": ["interpolate", ["linear"], ["zoom"], 9.5, 1, 11, 0],
+        "circle-stroke-opacity": ["interpolate", ["linear"], ["zoom"], 9.5, 1, 11, 0],
+      },
+    });
+    map.on("mouseenter", "live-cities-dot", () => { map.getCanvas().style.cursor = "pointer"; });
+    map.on("mouseleave", "live-cities-dot", () => { map.getCanvas().style.cursor = ""; });
+    map.on("click", "live-cities-dot", (e) => {
+      const f = e.features?.[0];
+      if (!f) return;
+      e.originalEvent?.stopPropagation?.();
+      openPinPop(f.properties, f.geometry.coordinates);
+    });
+    map.on("movestart", closePop);
+    map.on("click", (e) => {
+      if (!pop.hidden && !map.queryRenderedFeatures(e.point, { layers: ["live-cities-dot"] }).length) closePop();
+    });
+    syncGlobePill();
+  };
+  if (map.isStyleLoaded()) addLivePins(); else map.once("load", addLivePins);
+  map.on("style.load", addLivePins);
+}
