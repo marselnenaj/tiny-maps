@@ -267,6 +267,16 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
 .city-link.is-live .dot::before { width: 10px; height: 10px; background: var(--op, var(--route)); }
 .city-link[data-here="1"] { background: rgb(255 255 255 / .08); }
 .group.is-live { color: var(--fg); }
+.group.is-live.is-live-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.group.is-live .live-group-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; text-align: left; }
+.group.is-live .live-group-btn::before { content: "▸"; display: inline-block; width: 10px; font-size: 10px; opacity: .7; transition: transform .15s ease; }
+.group.is-live .live-group-btn[aria-expanded="true"]::before { transform: rotate(90deg); }
+.group.is-live .live-group-btn > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group.is-live .live-count { font-size: 12px; font-weight: 600; color: var(--dim); font-variant-numeric: tabular-nums; }
+.live-filter-row { padding: 8px 10px 2px; list-style: none; }
+.live-filter { width: 100%; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: color-mix(in srgb, var(--fg) 7%, transparent); color: var(--fg); font: 500 13px/1.3 var(--font-read); outline: none; }
+.live-filter::placeholder { color: var(--dim); }
+.live-filter:focus { border-color: var(--route); }
 .city-link.is-live .n { text-transform: none; }
 
 /* camera, top right */

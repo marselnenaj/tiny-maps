@@ -1,10 +1,10 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261212152348";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261212152348";
-import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261212152348";
-import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261212152348";
-const V = "20261212152348"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261212154908";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261212154908";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261212154908";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261212154908";
+const V = "20261212154908"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "1bbbe7a7f515";
@@ -1363,12 +1363,43 @@ function buildLegend() {
       if (lon > 45) return "Öffis in Asien";
       return "Öffis in Europa";
     };
+    const collapsible = live.length > 18;
+    const focusRegion = FOCUS?.slug && FEEDS[FOCUS.slug] ? regionOf([FOCUS.slug, FEEDS[FOCUS.slug]]) : null;
+    const sections = [];
+    if (collapsible) {
+      const fli = document.createElement("li"); fli.className = "live-filter-row";
+      const inp = document.createElement("input");
+      inp.type = "search"; inp.className = "live-filter";
+      inp.placeholder = tr("Live-Städte filtern…");
+      inp.setAttribute("aria-label", tr("Live-Städte filtern…"));
+      inp.autocomplete = "off"; inp.spellcheck = false;
+      inp.addEventListener("input", () => {
+        const q = inp.value.trim().toLowerCase();
+        for (const sec of sections) {
+          let shown = 0;
+          for (const it of sec.items) {
+            const ok = !q || it.key.includes(q);
+            it.li.hidden = q ? !ok : !sec.open;
+            if (ok) shown++;
+          }
+          sec.lh.hidden = !!q && !shown;
+          sec.cnt.textContent = q ? `${shown}/${sec.items.length}` : String(sec.items.length);
+          sec.btn.setAttribute("aria-expanded", String(q ? shown > 0 : sec.open));
+        }
+      });
+      fli.append(inp);
+      list.append(fli);
+    }
     for (const region of ["Öffis in Europa", "Öffis in Amerika", "Öffis in Asien", "Öffis in Ozeanien", "Öffis in Afrika"]) {
       const part = live.filter((e) => regionOf(e) === region).sort(([, a], [, b]) => placeName(a.name).localeCompare(placeName(b.name), LOCALE, { sensitivity: "base" }));
       if (!part.length) continue;
-      const lh = document.createElement("li"); lh.className = "group is-live"; lh.textContent = tr(region);
-      list.append(lh, ...part.map(([slug, f]) => {
+      const open = !collapsible || region === "Öffis in Europa" || region === focusRegion;
+      const lh = document.createElement("li"); lh.className = "group is-live";
+      const cnt = document.createElement("span"); cnt.className = "live-count"; cnt.textContent = String(part.length);
+      let btn = null;
+      const items = part.map(([slug, f]) => {
         const li = document.createElement("li"), a = document.createElement("a");
+        if (!open) li.hidden = true;
         a.className = "kind city-link is-live"; a.href = `/${slug}`;
         if (FOCUS?.slug === slug) a.dataset.here = "1";
         if (WORLD) a.addEventListener("click", (e) => {
@@ -1379,10 +1410,31 @@ function buildLegend() {
           for (const x of list.querySelectorAll(".city-link.is-live")) x.dataset.here = x === a ? "1" : "";
         });
         const dot = document.createElement("span"); dot.className = "dot"; dot.style.setProperty("--op", f.colours?.bus || "#FF3D8F");
-        const t = document.createElement("span"); t.className = "label"; t.textContent = placeName(f.name);
+        const label = placeName(f.name);
+        const t = document.createElement("span"); t.className = "label"; t.textContent = label;
         const n = document.createElement("span"); n.className = "n"; n.textContent = f.source || "";
-        a.append(dot, t, n); li.append(a); return li;
-      }));
+        a.append(dot, t, n); li.append(a);
+        return { li, key: `${label} ${f.name} ${slug} ${f.source || ""}`.toLowerCase() };
+      });
+      if (collapsible) {
+        btn = document.createElement("button"); btn.type = "button"; btn.className = "live-group-btn";
+        btn.setAttribute("aria-expanded", String(open));
+        const lbl = document.createElement("span"); lbl.textContent = tr(region);
+        btn.append(lbl, cnt);
+        const sec = { lh, btn, cnt, items, open };
+        btn.addEventListener("click", () => {
+          sec.open = !sec.open;
+          btn.setAttribute("aria-expanded", String(sec.open));
+          for (const it of sec.items) it.li.hidden = !sec.open;
+        });
+        lh.append(btn);
+        sections.push(sec);
+      } else {
+        const lbl = document.createElement("span"); lbl.textContent = tr(region);
+        lh.classList.add("is-live-row");
+        lh.append(lbl, cnt);
+      }
+      list.append(lh, ...items.map((it) => it.li));
     }
   };
   if (TILE_MODE) cityLinks();

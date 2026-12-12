@@ -183,7 +183,7 @@ const EN = {
   "Aufgezeichnet wird, wenn die Karte deinen Standort zeigt oder du navigierst.": "It records while the map shows your location or you navigate.",
   "Überall": "Everywhere",
   // legend
-  "Städte mit allen Details": "Cities with full detail", "Andere Städte": "Other cities", "Öffis in Europa": "Live transit in Europe", "Öffis in Amerika": "Live transit in the Americas", "Öffis in Asien": "Live transit in Asia", "Öffis in Ozeanien": "Live transit in Oceania", "Öffis in Afrika": "Live transit in Africa", "Öffis in {city}, live": "Live transit in {city}", "Ganz Österreich": "All of Austria", "Ganze Welt": "The whole world", "Alle": "All",
+  "Städte mit allen Details": "Cities with full detail", "Andere Städte": "Other cities", "Öffis in Europa": "Live transit in Europe", "Öffis in Amerika": "Live transit in the Americas", "Öffis in Asien": "Live transit in Asia", "Öffis in Ozeanien": "Live transit in Oceania", "Öffis in Afrika": "Live transit in Africa", "Öffis in {city}, live": "Live transit in {city}", "Live-Städte filtern…": "Filter live cities…", "Ganz Österreich": "All of Austria", "Ganze Welt": "The whole world", "Alle": "All",
   "Wahrzeichen und Öffis": "Landmarks and transit", "Essen": "Food", "Ausgehen und Kultur": "Going out and culture", "Einkaufen": "Shopping",
   "Unterwegs": "Out and about", "Freizeit": "Leisure",
   // messages and states
