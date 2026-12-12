@@ -262,6 +262,28 @@ export const RAW = {
   "my-rapidkl": { credit: "Prasarana / Malaysia Open Data (data.gov.my)", licence: "CC BY 4.0", every: 30000,
     url: "https://api.data.gov.my/gtfs-realtime/vehicle-position/prasarana?category=rapid-bus-kl", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
   // >>> wave-raw (scripts/transit_registry.py)
+  "bg-sofia": { credit: "Sofia Urban Mobility Center", licence: "Sofia Urban Mobility Center open data terms", every: 30000,
+    url: "https://gtfs.sofiatraffic.bg/api/v1/vehicle-positions", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
+  "cz-idsjmk": { credit: "KORDIS JMK / DPMB (IDS JMK)", licence: "CC BY 4.0", every: 30000,
+    url: "https://kordis-jmk.cz/gtfs/gtfsReal.dat", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
+  "cz-pid": { credit: "ROPID / Golemio (Pražská integrovaná doprava)", licence: "CC BY 4.0", every: 30000,
+    url: "https://api.golemio.cz/v2/vehiclepositions/gtfsrt/vehicle_positions.pb", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
+  "es-dbus": { credit: "Dbus (Compañía del Tranvía de San Sebastián) / Open Data Euskadi", licence: "Licencia de datos abiertos MITMS", every: 30000,
+    url: "https://opendata.euskadi.eus/transport/moveuskadi/dbus/gtfsrt_dbus_vehicle_positions.pb", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
+  "es-malaga-emt": { credit: "EMT Málaga / Ayuntamiento de Málaga", licence: "CC BY 4.0", every: 30000,
+    url: "https://gtfs.emtmalaga.es/GTFSRTapi/api/vehicleposition", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
+  "it-actv-aut": { credit: "ACTV S.p.A. (Gruppo AVM)", licence: "ACTV Open Data per il TPL", every: 30000,
+    url: "https://tpl.actv.it/aut/GTFSRT/vehiclePositions", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
+  "it-gtt": { credit: "GTT S.p.A. – Gruppo Torinese Trasporti", licence: "GTT GTFS Open Data License (non-commercial)", every: 30000,
+    url: "https://percorsieorari.gtt.to.it/das_gtfsrt/vehicle_position.aspx", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
+  "pl-krakow-bus": { credit: "ZTP Kraków", licence: "CC BY 4.0", every: 30000,
+    url: "https://gtfs.ztp.krakow.pl/VehiclePositions_A.pb", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
+  "pl-lodz": { credit: "Zarząd Dróg i Transportu w Łodzi / Otwarte Dane Łódź", licence: "Otwarte Dane Łódź open licence", every: 30000,
+    url: "https://otwarte.miasto.lodz.pl/wp-content/uploads/2025/06/vehicle_positions.bin", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
+  "pl-poznan": { credit: "ZTM Poznań", licence: "ZTM Poznań open data terms", every: 30000,
+    url: "https://www.ztm.poznan.pl/pl/dla-deweloperow/getGtfsRtFile/?file=vehicle_positions.pb", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
+  "pl-szczecin": { credit: "ZDiTM Szczecin", licence: "CC0 1.0", every: 30000,
+    url: "https://www.zditm.szczecin.pl/storage/gtfs/gtfs-rt-vehicles.pb", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
   // <<< wave-raw
 };
 // the pause before a feed with a day's budget (RAW "budget", Krefeld's) is read again: a minute at least, else the

@@ -125,6 +125,20 @@ const CITY = { wien: "Wien", graz: "Graz", linz: "Linz", salzburg: "Salzburg", i
   stpoelten: "St. Pölten", bregenz: "Bregenz", eisenstadt: "Eisenstadt", helsinki: "Helsinki", oslo: "Oslo", london: "London", zagreb: "Zagreb", krefeld: "Krefeld", berlin: "Berlin",
   amsterdam: "Amsterdam", rom: "Rom", boston: "Boston", philadelphia: "Philadelphia", denver: "Denver", seattle: "Seattle", atlanta: "Atlanta", "kuala-lumpur": "Kuala Lumpur",
   // >>> wave-cities (scripts/transit_registry.py)
+  "brandenburg-havel": "Brandenburg an der Havel",
+  "brno": "Brünn",
+  "frankfurt-oder": "Frankfurt (Oder)",
+  "krakau": "Krakau",
+  "lodz": "Łódź",
+  "malaga": "Málaga",
+  "posen": "Posen",
+  "potsdam": "Potsdam",
+  "prag": "Prag",
+  "san-sebastian": "San Sebastián",
+  "sofia": "Sofia",
+  "stettin": "Stettin",
+  "turin": "Turin",
+  "venedig": "Venedig",
   // <<< wave-cities
 };
 const CITY_EN = { wien: "Vienna" };

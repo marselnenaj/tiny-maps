@@ -1,0 +1,684 @@
+{
+ "wave": "eu-ce-south",
+ "raw": {
+  "pl-szczecin": {
+   "credit": "ZDiTM Szczecin",
+   "licence": "CC0 1.0",
+   "every": 30000,
+   "url": "https://www.zditm.szczecin.pl/storage/gtfs/gtfs-rt-vehicles.pb"
+  },
+  "pl-poznan": {
+   "credit": "ZTM Poznań",
+   "licence": "ZTM Poznań open data terms",
+   "every": 30000,
+   "url": "https://www.ztm.poznan.pl/pl/dla-deweloperow/getGtfsRtFile/?file=vehicle_positions.pb"
+  },
+  "pl-krakow-bus": {
+   "credit": "ZTP Kraków",
+   "licence": "CC BY 4.0",
+   "every": 30000,
+   "url": "https://gtfs.ztp.krakow.pl/VehiclePositions_A.pb"
+  },
+  "bg-sofia": {
+   "credit": "Sofia Urban Mobility Center",
+   "licence": "Sofia Urban Mobility Center open data terms",
+   "every": 30000,
+   "url": "https://gtfs.sofiatraffic.bg/api/v1/vehicle-positions"
+  },
+  "cz-pid": {
+   "credit": "ROPID / Golemio (Pražská integrovaná doprava)",
+   "licence": "CC BY 4.0",
+   "every": 30000,
+   "url": "https://api.golemio.cz/v2/vehiclepositions/gtfsrt/vehicle_positions.pb"
+  },
+  "es-malaga-emt": {
+   "credit": "EMT Málaga / Ayuntamiento de Málaga",
+   "licence": "CC BY 4.0",
+   "every": 30000,
+   "url": "https://gtfs.emtmalaga.es/GTFSRTapi/api/vehicleposition"
+  },
+  "it-gtt": {
+   "credit": "GTT S.p.A. – Gruppo Torinese Trasporti",
+   "licence": "GTT GTFS Open Data License (non-commercial)",
+   "every": 30000,
+   "url": "https://percorsieorari.gtt.to.it/das_gtfsrt/vehicle_position.aspx"
+  },
+  "es-dbus": {
+   "credit": "Dbus (Compañía del Tranvía de San Sebastián) / Open Data Euskadi",
+   "licence": "Licencia de datos abiertos MITMS",
+   "every": 30000,
+   "url": "https://opendata.euskadi.eus/transport/moveuskadi/dbus/gtfsrt_dbus_vehicle_positions.pb"
+  },
+  "it-actv-aut": {
+   "credit": "ACTV S.p.A. (Gruppo AVM)",
+   "licence": "ACTV Open Data per il TPL",
+   "every": 30000,
+   "url": "https://tpl.actv.it/aut/GTFSRT/vehiclePositions"
+  },
+  "cz-idsjmk": {
+   "credit": "KORDIS JMK / DPMB (IDS JMK)",
+   "licence": "CC BY 4.0",
+   "every": 30000,
+   "url": "https://kordis-jmk.cz/gtfs/gtfsReal.dat"
+  },
+  "pl-lodz": {
+   "credit": "Zarząd Dróg i Transportu w Łodzi / Otwarte Dane Łódź",
+   "licence": "Otwarte Dane Łódź open licence",
+   "every": 30000,
+   "url": "https://otwarte.miasto.lodz.pl/wp-content/uploads/2025/06/vehicle_positions.bin"
+  }
+ },
+ "cities": {
+  "stettin": {
+   "name": "Stettin",
+   "tz": "Europe/Warsaw",
+   "page": "world",
+   "start": [
+    14.5528,
+    53.4285
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     14.44,
+     53.36
+    ],
+    [
+     14.69,
+     53.5
+    ]
+   ],
+   "gtfs": "https://www.zditm.szczecin.pl/storage/gtfs/gtfs.zip",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "CC0 1.0",
+   "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "credit": "ZDiTM Szczecin, CC0 1.0",
+   "creditUrl": "https://www.zditm.szczecin.pl/pl/zditm/dla-programistow/gtfs",
+   "colours": {
+    "bus": "#D2232A",
+    "tram": "#0A4F9E"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/pl-szczecin",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Szczecin as a 3D map with a video game look: trams and buses move where they really are, live from ZDiTM Szczecin's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "ZDiTM Szczecin"
+  },
+  "posen": {
+   "name": "Posen",
+   "tz": "Europe/Warsaw",
+   "page": "world",
+   "start": [
+    16.9252,
+    52.4064
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     16.78,
+     52.33
+    ],
+    [
+     17.05,
+     52.47
+    ]
+   ],
+   "gtfs": "https://www.ztm.poznan.pl/pl/dla-deweloperow/getGTFSFile",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "ZTM Poznań open data terms",
+   "licenceUrl": "https://www.ztm.poznan.pl/otwarte-dane/dla-deweloperow/",
+   "credit": "Source: ZTM Poznań open data (ztm.poznan.pl), timetable of 2026-12-10, modified",
+   "creditUrl": "https://www.ztm.poznan.pl/otwarte-dane/dla-deweloperow/",
+   "colours": {
+    "bus": "#00A651",
+    "tram": "#00A651"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/pl-poznan",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Poznań as a 3D map with a video game look: trams and buses move where they really are, live from ZTM Poznań's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "ZTM Poznań"
+  },
+  "krakau": {
+   "name": "Krakau",
+   "tz": "Europe/Warsaw",
+   "page": "world",
+   "start": [
+    19.945,
+    50.0647
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     19.8,
+     49.98
+    ],
+    [
+     20.12,
+     50.13
+    ]
+   ],
+   "gtfs": "https://gtfs.ztp.krakow.pl/GTFS_KRK_A.zip",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "ZTP w Krakowie, CC BY 4.0",
+   "creditUrl": "https://gtfs.ztp.krakow.pl/",
+   "colours": {
+    "bus": "#0A5BA6",
+    "tram": "#0A5BA6"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/pl-krakow-bus",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Kraków as a 3D map with a video game look: MPK's buses move where they really are, live from ZTP Kraków's open data, the trams by their timetable. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "ZTP Kraków"
+  },
+  "sofia": {
+   "name": "Sofia",
+   "tz": "Europe/Sofia",
+   "page": "world",
+   "start": [
+    23.3219,
+    42.6977
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     23.2,
+     42.6
+    ],
+    [
+     23.46,
+     42.77
+    ]
+   ],
+   "gtfs": "https://gtfs.sofiatraffic.bg/api/v1/static",
+   "modes": [
+    0,
+    1,
+    3
+   ],
+   "licence": "Sofia Urban Mobility Center open data terms",
+   "licenceUrl": "https://www.sofiatraffic.bg/bg/info-center/gtfs-danni",
+   "credit": "Sofia Urban Mobility Center (ЦГМ)",
+   "creditUrl": "https://www.sofiatraffic.bg/bg/info-center/gtfs-danni",
+   "colours": {
+    "bus": "#BE1E2D",
+    "tram": "#F7941D",
+    "metro": "#0072BC"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/bg-sofia",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Sofia as a 3D map with a video game look: trams, the metro and buses move where they really are, live from Sofia Urban Mobility Center's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Sofia Urban Mobility Center"
+  },
+  "prag": {
+   "name": "Prag",
+   "tz": "Europe/Prague",
+   "page": "world",
+   "start": [
+    14.4378,
+    50.0755
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     14.3,
+     49.98
+    ],
+    [
+     14.6,
+     50.14
+    ]
+   ],
+   "gtfs": "https://data.pid.cz/PID_GTFS.zip",
+   "modes": [
+    0,
+    1,
+    3
+   ],
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "ROPID (Pražská integrovaná doprava), CC BY 4.0, modified",
+   "creditUrl": "https://pid.cz/o-systemu/opendata/",
+   "colours": {
+    "bus": "#007DA8",
+    "tram": "#7A0603",
+    "metro": "#00A562"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/cz-pid",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Prague as a 3D map with a video game look: trams, the metro and buses move where they really are, live from PID's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "PID"
+  },
+  "malaga": {
+   "name": "Málaga",
+   "tz": "Europe/Madrid",
+   "page": "world",
+   "start": [
+    -4.4214,
+    36.7213
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -4.56,
+     36.66
+    ],
+    [
+     -4.34,
+     36.76
+    ]
+   ],
+   "gtfs": "https://gtfs.emtmalaga.es/GTFS/google_transit.zip",
+   "modes": [
+    3
+   ],
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "EMT Málaga / Ayuntamiento de Málaga, CC BY 4.0",
+   "creditUrl": "https://datosabiertos.malaga.eu/dataset/lineas-y-horarios-bus-google-transit",
+   "colours": {
+    "bus": "#0072CE"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/es-malaga-emt",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Málaga as a 3D map with a video game look: buses move where they really are, live from EMT Málaga's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "EMT Málaga"
+  },
+  "turin": {
+   "name": "Turin",
+   "tz": "Europe/Rome",
+   "page": "world",
+   "start": [
+    7.6869,
+    45.0703
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     7.58,
+     45.0
+    ],
+    [
+     7.76,
+     45.13
+    ]
+   ],
+   "gtfs": "https://www.gtt.to.it/open_data/gtt_gtfs.zip",
+   "modes": [
+    0,
+    1,
+    3
+   ],
+   "licence": "GTT GTFS Open Data License (non-commercial)",
+   "licenceUrl": "https://www.gtt.to.it/gtt_gtfs_license.html",
+   "credit": "Data source: GTT S.p.A. – Gruppo Torinese Trasporti",
+   "creditUrl": "https://www.gtt.to.it",
+   "colours": {
+    "bus": "#F28C00",
+    "tram": "#F28C00",
+    "metro": "#E2001A"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/it-gtt",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Turin as a 3D map with a video game look: trams, the metro and buses move where they really are, live from GTT's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "GTT",
+   "ungrouped": true
+  },
+  "san-sebastian": {
+   "name": "San Sebastián",
+   "tz": "Europe/Madrid",
+   "page": "world",
+   "start": [
+    -1.9812,
+    43.3183
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     -2.05,
+     43.28
+    ],
+    [
+     -1.9,
+     43.34
+    ]
+   ],
+   "gtfs": "https://opendata.euskadi.eus/transport/moveuskadi/dbus/gtfs_dbus.zip",
+   "modes": [
+    3
+   ],
+   "licence": "Licencia de datos abiertos MITMS",
+   "licenceUrl": "https://nap.transportes.gob.es/licencia-datos",
+   "credit": "Dbus / Moveuskadi (Open Data Euskadi), origin of the data: Ministerio de Transportes y Movilidad Sostenible NAP",
+   "creditUrl": "https://nap.transportes.gob.es/licencia-datos",
+   "colours": {
+    "bus": "#0098D8"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/es-dbus",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "San Sebastián as a 3D map with a video game look: buses move where they really are, live from Dbus's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "Dbus"
+  },
+  "venedig": {
+   "name": "Venedig",
+   "tz": "Europe/Rome",
+   "page": "world",
+   "start": [
+    12.3183,
+    45.438
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     12.17,
+     45.42
+    ],
+    [
+     12.38,
+     45.53
+    ]
+   ],
+   "gtfs": "https://actv.avmspa.it/sites/default/files/attachments/opendata/automobilistico/actv_aut.zip",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "ACTV Open Data per il TPL",
+   "licenceUrl": "https://actv.avmspa.it/it/content/catalogo-dei-dati-metadati-e-banche-dati-actv",
+   "credit": "ACTV S.p.A. (Gruppo AVM), Open Data per il TPL",
+   "creditUrl": "https://actv.avmspa.it/it/content/catalogo-dei-dati-metadati-e-banche-dati-actv",
+   "colours": {
+    "bus": "#E2001A",
+    "tram": "#E2001A"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/it-actv-aut",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Venice and Mestre as a 3D map with a video game look: ACTV's buses and the tram to Piazzale Roma move where they really are, live from ACTV's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "ACTV"
+  },
+  "brno": {
+   "name": "Brünn",
+   "tz": "Europe/Prague",
+   "page": "world",
+   "start": [
+    16.6068,
+    49.1951
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     16.5,
+     49.13
+    ],
+    [
+     16.72,
+     49.27
+    ]
+   ],
+   "gtfs": "https://kordis-jmk.cz/gtfs/gtfs.zip",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "IDS JMK (KORDIS JMK, DPMB), CC BY 4.0, modified",
+   "creditUrl": "https://data.brno.cz/",
+   "colours": {
+    "bus": "#E2001A",
+    "tram": "#E2001A"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/cz-idsjmk",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Brno as a 3D map with a video game look: trams, trolleybuses and buses move where they really are, live from IDS JMK's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "IDS JMK"
+  },
+  "potsdam": {
+   "name": "Potsdam",
+   "tz": "Europe/Berlin",
+   "page": "world",
+   "start": [
+    13.0645,
+    52.3906
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     12.97,
+     52.34
+    ],
+    [
+     13.17,
+     52.45
+    ]
+   ],
+   "gtfs": "https://www.vbb.de/vbbgtfs",
+   "modes": [
+    0,
+    2,
+    3
+   ],
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "VBB Verkehrsverbund Berlin-Brandenburg GmbH, CC BY 4.0",
+   "creditUrl": "https://www.vbb.de/vbb-services/api-open-data/datensaetze/",
+   "colours": {
+    "bus": "#95276E",
+    "tram": "#D82020",
+    "rail": "#006F35"
+   },
+   "rt": {
+    "kind": "gtfsrt-tu",
+    "via": "relay",
+    "relay": "/raw/de-vbb",
+    "every": 60,
+    "fresh": 30
+   },
+   "deps": true,
+   "desc": "Potsdam as a 3D map with a video game look: trams, local trains and buses move by their real-time delays from VBB's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "VBB"
+  },
+  "frankfurt-oder": {
+   "name": "Frankfurt (Oder)",
+   "tz": "Europe/Berlin",
+   "page": "world",
+   "start": [
+    14.5506,
+    52.3471
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     14.46,
+     52.29
+    ],
+    [
+     14.6,
+     52.39
+    ]
+   ],
+   "gtfs": "https://www.vbb.de/vbbgtfs",
+   "modes": [
+    0,
+    2,
+    3
+   ],
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "VBB Verkehrsverbund Berlin-Brandenburg GmbH, CC BY 4.0",
+   "creditUrl": "https://www.vbb.de/vbb-services/api-open-data/datensaetze/",
+   "colours": {
+    "bus": "#95276E",
+    "tram": "#D82020",
+    "rail": "#006F35"
+   },
+   "rt": {
+    "kind": "gtfsrt-tu",
+    "via": "relay",
+    "relay": "/raw/de-vbb",
+    "every": 60,
+    "fresh": 30
+   },
+   "deps": true,
+   "desc": "Frankfurt (Oder) as a 3D map with a video game look: trams, local trains and buses move by their real-time delays from VBB's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "VBB"
+  },
+  "brandenburg-havel": {
+   "name": "Brandenburg an der Havel",
+   "tz": "Europe/Berlin",
+   "page": "world",
+   "start": [
+    12.5562,
+    52.4125
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     12.44,
+     52.36
+    ],
+    [
+     12.64,
+     52.46
+    ]
+   ],
+   "gtfs": "https://www.vbb.de/vbbgtfs",
+   "modes": [
+    0,
+    2,
+    3
+   ],
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "credit": "VBB Verkehrsverbund Berlin-Brandenburg GmbH, CC BY 4.0",
+   "creditUrl": "https://www.vbb.de/vbb-services/api-open-data/datensaetze/",
+   "colours": {
+    "bus": "#95276E",
+    "tram": "#D82020",
+    "rail": "#006F35"
+   },
+   "rt": {
+    "kind": "gtfsrt-tu",
+    "via": "relay",
+    "relay": "/raw/de-vbb",
+    "every": 60,
+    "fresh": 30
+   },
+   "deps": true,
+   "desc": "Brandenburg an der Havel as a 3D map with a video game look: trams, local trains and buses move by their real-time delays from VBB's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "VBB"
+  },
+  "lodz": {
+   "name": "Łódź",
+   "tz": "Europe/Warsaw",
+   "page": "world",
+   "start": [
+    19.456,
+    51.7592
+   ],
+   "zoom": 15.4,
+   "bounds": [
+    [
+     19.33,
+     51.68
+    ],
+    [
+     19.6,
+     51.85
+    ]
+   ],
+   "gtfs": "https://otwarte.miasto.lodz.pl/wp-content/uploads/2025/06/GTFS.zip",
+   "modes": [
+    0,
+    3
+   ],
+   "licence": "Otwarte Dane Łódź open licence",
+   "licenceUrl": "https://otwarte.miasto.lodz.pl/faq-items/faq2/",
+   "credit": "Source: Zarząd Dróg i Transportu w Łodzi / Urząd Miasta Łodzi, Otwarte Dane Łódź (otwarte.miasto.lodz.pl)",
+   "creditUrl": "https://otwarte.miasto.lodz.pl/transport_komunikacja/",
+   "colours": {
+    "bus": "#E3000F",
+    "tram": "#E3000F"
+   },
+   "rt": {
+    "kind": "gtfsrt",
+    "via": "relay",
+    "relay": "/raw/pl-lodz",
+    "every": 30,
+    "fresh": 15
+   },
+   "deps": true,
+   "desc": "Łódź as a 3D map with a video game look: trams and buses move where they really are, live from ZDiT Łódź's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+   "source": "ZDiT Łódź"
+  }
+ }
+}
