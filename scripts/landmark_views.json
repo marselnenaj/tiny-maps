@@ -1,0 +1,310 @@
+[
+{
+"id": "parlament",
+"at": [
+16.3588,
+48.2081
+],
+"z": 16.6,
+"bearing": -70,
+"pitch": 58,
+"path": "/wien"
+},
+{
+"id": "donauturm",
+"at": [
+16.41006,
+48.24045
+],
+"z": 15.7,
+"bearing": 30,
+"pitch": 64,
+"path": "/wien"
+},
+{
+"id": "riesenrad",
+"at": [
+16.39589,
+48.21675
+],
+"z": 17.3,
+"bearing": 276,
+"pitch": 66,
+"path": "/wien"
+},
+{
+"id": "schoenbrunn",
+"at": [
+16.31233,
+48.18499
+],
+"z": 16.5,
+"bearing": 200,
+"pitch": 56,
+"path": "/wien"
+},
+{
+"id": "gloriette",
+"at": [
+16.30872,
+48.17827
+],
+"z": 17.6,
+"bearing": 200,
+"pitch": 62,
+"path": "/wien"
+},
+{
+"id": "belvedere",
+"at": [
+16.3809,
+48.19154
+],
+"z": 17.0,
+"bearing": 172,
+"pitch": 58,
+"path": "/wien"
+},
+{
+"id": "staatsoper",
+"at": [
+16.36921,
+48.20327
+],
+"z": 17.3,
+"bearing": 235,
+"pitch": 48,
+"path": "/wien"
+},
+{
+"id": "khm",
+"at": [
+16.3612,
+48.2042
+],
+"z": 16.3,
+"bearing": 150,
+"pitch": 52,
+"path": "/wien"
+},
+{
+"id": "uhrturm",
+"at": [
+15.43773,
+47.07354
+],
+"z": 18.6,
+"bearing": 30,
+"pitch": 64,
+"path": "/"
+},
+{
+"id": "goldenes-dachl",
+"at": [
+11.39316,
+47.26866
+],
+"z": 18.6,
+"bearing": 350,
+"pitch": 62,
+"path": "/"
+},
+{
+"id": "hohensalzburg",
+"at": [
+13.04787,
+47.79521
+],
+"z": 16.4,
+"bearing": 20,
+"pitch": 58,
+"path": "/"
+},
+{
+"id": "aec",
+"at": [
+14.28474,
+48.30995
+],
+"z": 17.4,
+"bearing": 330,
+"pitch": 58,
+"path": "/"
+},
+{
+"id": "eiffel",
+"at": [
+2.2945,
+48.8589
+],
+"z": 15.6,
+"bearing": 20,
+"pitch": 66,
+"path": "/"
+},
+{
+"id": "brandenburger-tor",
+"at": [
+13.3777,
+52.51627
+],
+"z": 18.2,
+"bearing": 250,
+"pitch": 62,
+"path": "/"
+},
+{
+"id": "fernsehturm",
+"at": [
+13.40942,
+52.5215
+],
+"z": 15.4,
+"bearing": 40,
+"pitch": 66,
+"path": "/"
+},
+{
+"id": "big-ben",
+"at": [
+-0.12457,
+51.5009
+],
+"z": 17.3,
+"bearing": 300,
+"pitch": 66,
+"path": "/"
+},
+{
+"id": "tower-bridge",
+"at": [
+-0.07534,
+51.50554
+],
+"z": 16.6,
+"bearing": 300,
+"pitch": 60,
+"path": "/"
+},
+{
+"id": "colosseum",
+"at": [
+12.49237,
+41.89026
+],
+"z": 17.0,
+"bearing": 200,
+"pitch": 55,
+"path": "/"
+},
+{
+"id": "sagrada-familia",
+"at": [
+2.17428,
+41.4037
+],
+"z": 16.6,
+"bearing": 330,
+"pitch": 62,
+"path": "/"
+},
+{
+"id": "empire-state",
+"at": [
+-73.98566,
+40.7492
+],
+"z": 15.4,
+"bearing": 30,
+"pitch": 66,
+"path": "/"
+},
+{
+"id": "statue-of-liberty",
+"at": [
+-74.04454,
+40.6894
+],
+"z": 17.3,
+"bearing": 320,
+"pitch": 64,
+"path": "/"
+},
+{
+"id": "golden-gate",
+"at": [
+-122.4783,
+37.8125
+],
+"z": 14.6,
+"bearing": 20,
+"pitch": 64,
+"path": "/"
+},
+{
+"id": "sydney-opera",
+"at": [
+151.21516,
+-33.85712
+],
+"z": 17.0,
+"bearing": 240,
+"pitch": 58,
+"path": "/"
+},
+{
+"id": "tokyo-tower",
+"at": [
+139.74543,
+35.6592
+],
+"z": 15.8,
+"bearing": 20,
+"pitch": 66,
+"path": "/"
+},
+{
+"id": "petronas",
+"at": [
+101.71179,
+3.1588
+],
+"z": 15.3,
+"bearing": 320,
+"pitch": 66,
+"path": "/"
+},
+{
+"id": "eiffel-2",
+"at": [
+2.2945,
+48.8585
+],
+"z": 16.9,
+"bearing": 20,
+"pitch": 68,
+"path": "/"
+},
+{
+"id": "golden-gate-2",
+"at": [
+-122.4779,
+37.8135
+],
+"z": 16.2,
+"bearing": 340,
+"pitch": 68,
+"path": "/"
+},
+{
+"id": "riesenrad-2",
+"at": [
+16.39589,
+48.21665
+],
+"z": 17.9,
+"bearing": 250,
+"pitch": 70,
+"path": "/wien"
+}
+]

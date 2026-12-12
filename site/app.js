@@ -1,10 +1,10 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261212154908";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261212154908";
-import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261212154908";
-import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261212154908";
-const V = "20261212154908"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261212163644";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261212163644";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261212163644";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261212163644";
+const V = "20261212163644"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "1bbbe7a7f515";
@@ -14050,15 +14050,22 @@ async function loadChurches() {
 }
 onViewIdle(loadChurches);
 
-/* ---------- landmarks as 3D models (site/landmarks.mjs, scripts/landmarks.py): the Parlament, the Rathaus, the
-   Hofburg and the government's buildings in Wien, from city zoom, in 3D, with or without the detailed
-   buildings. Each model is loaded once it comes into view and takes the place of its plain blocks ---------- */
+/* ---------- landmarks as 3D models (site/landmarks.mjs): the Parlament, the Rathaus, the Hofburg and the
+   government's buildings in Wien (scripts/landmarks.py), Austria's and the world's best known wherever the map is
+   (scripts/landmarks_world.py), from city zoom, in 3D, with or without the detailed buildings. The world's index is a
+   line per landmark, asked for at the first city zoom anywhere; Wien's own once the map is over Wien. Each model is
+   loaded once it comes into view and takes the place of its plain blocks ---------- */
+const LM_WORLD = { index: `/data/landmarks/index.json?v=${DV}`, file: (id) => `/data/landmarks/${id}.bin?v=${DV}` };
+const LM_WIEN = { index: `/data/wien/landmarks.json?v=${DV}`, file: (id) => `/data/wien/landmarks/${id}.bin?v=${DV}` };
 function maybeLandmarks() {
-  if (landmarks || lmLoading || map.getZoom() < 13 || !inWien(map.getCenter().toArray())) return;
+  if (map.getZoom() < 13) return;
+  const wien = inWien(map.getCenter().toArray());
+  if (landmarks) { if (wien) landmarks.add(LM_WIEN); return; }
+  if (lmLoading) return;
   lmLoading = true;
   import(`./landmarks.mjs?v=${V}`).then((m) => {
     landmarks = m.startLandmarks(map, maplibregl, {
-      index: `/data/wien/landmarks.json?v=${DV}`, file: (id) => `/data/wien/landmarks/${id}.bin?v=${DV}`,
+      sources: wien ? [LM_WORLD, LM_WIEN] : [LM_WORLD],
       // (with the vehicles' models: before them, both tested against the houses' depth; in Miniatur and Realistisch
       // under their roof pass, which gives the models' roofs the photo, and their lens)
       beforeId: () => (map.getLayer("mini-roof") ? "mini-roof" : map.getLayer("real-roof") ? "real-roof" : map.getLayer("vehicles") ? "vehicles" : map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id),
@@ -14068,7 +14075,7 @@ function maybeLandmarks() {
       // (a model just loaded; without one, only more of the tiles' houses found under the models)
       onReady: (lm) => { if (map.getLayer("haus-3d") && !bkmActive) map.setFilter("haus-3d", houseFilter()); if (lm) { bkmShown = ""; bkmUpdate(); } },
       onTap: landmarkCard,
-      tiles: { source: "omt", layer: "building" },
+      tiles: { source: "omt", layer: "building", house: "haus-3d" },
     });
   }).catch(() => {}).finally(() => { lmLoading = false; });
 }
@@ -14078,7 +14085,8 @@ onViewIdle(maybeLandmarks);
 // the photo while the look's roof pass runs (else plain), at Realistisch's light of the hour
 function landmarkStyle() {
   const id = lookOn(), L = LOOKS[id]?.on, tilted = navTilt || map.getPitch() > 8;
-  if (!L || !LOOKS[id]?.photo) return { draw: tilted };
+  // (Vektor: the models lean toward its dark green, their stone would glare on the black map)
+  if (!L || !LOOKS[id]?.photo) return { draw: tilted, tone: id === "vektor" ? [0.2, 0.74, 0.58, 0.66] : null };
   return { photo: true, real: L === real, draw: tilted, key: !!L.keyed, lit: L === real ? L.lit ?? 1 : 1, sun: L === real ? L.sun?.() : null, hour: L === real ? L.hour?.() : null };
 }
 // a landmark's card: the places' own entry of that name and kind close by when there is one (not the stop named

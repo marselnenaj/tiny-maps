@@ -65,7 +65,12 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   brush script as you move. On a computer the map also moves with the keyboard, and the keys can be changed.
 - **Landmarks in 3D:** in Vienna the Parlament (its portico, ramps, the Athene fountain, statues and flags), the
   Rathaus, the Hofburg and the Bundeskanzleramt are models of their own in place of plain blocks, in every look (their
-  roofs wear the aerial photo in Miniatur and Realistisch), and a tap opens their card
+  roofs wear the aerial photo in Miniatur and Realistisch), and a tap opens their card. So are 24 of Austria's and the
+  world's best known, each loaded only when the map comes to it: Schönbrunn with the Gloriette, the Belvedere, the
+  Staatsoper, the Riesenrad, the Donauturm, the Kunsthistorisches Museum, Graz's Uhrturm, the Goldenes Dachl,
+  Hohensalzburg and the Ars Electronica Center; the Eiffel Tower, the Brandenburger Tor and the Fernsehturm, Big Ben
+  and Tower Bridge, the Colosseum, the Sagrada Família, the Empire State Building and the Statue of Liberty, the
+  Golden Gate Bridge, the Sydney Opera House, Tokyo Tower and the Petronas Towers
   ([docs/landmarks.md](docs/landmarks.md)).
 - **Realistisch, the look out of a window (settings):** the aerial photo as it is, the sky, haze and light by the
   sun's place at this hour, roofs wearing the photo, trees in the woods and parks, and the land's height while you fly
@@ -398,7 +403,8 @@ the ones behind the current view first (the list is [`site/sources.mjs`](site/so
   under E-Control's terms of use for its API, not an open licence: shown on these maps only, never passed on. The
   E-Control logo (`site/e-control.png`) is theirs, shown as their terms ask.
 - The 3D landmarks (Parlament, Rathaus, Hofburg, Bundeskanzleramt) are built from Stadt Wien's building model (CC BY 4.0)
-  and OpenStreetMap (ODbL) plus published facts, no third-party 3D model: see [docs/landmarks.md](docs/landmarks.md).
+  and OpenStreetMap (ODbL) plus published facts, those of Austria and the world from OpenStreetMap's outlines and
+  published dimensions, no third-party 3D model: see [docs/landmarks.md](docs/landmarks.md).
 - Countries, coastlines and capitals: Natural Earth (public domain). Orthophoto for the pixel sample: basemap.at, CC BY 4.0.
 - The Realistisch look: the same aerial and satellite photos as Miniatur (below), and while flying along the land's
   height from [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen's, on AWS Open Data;

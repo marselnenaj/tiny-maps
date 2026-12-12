@@ -1,6 +1,10 @@
-// Landmarks as 3D models (the Parlament, the Rathaus, the Hofburg, the federal government's buildings): one custom
-// WebGL layer for all of them, each landmark one entry of site/data/wien/landmarks.json with its model in
-// site/data/wien/landmarks/<id>.bin (made by scripts/landmarks.py from Stadt Wien's building model and OpenStreetMap).
+// Landmarks as 3D models (the Parlament, the Rathaus, the Hofburg, the federal government's buildings; Austria's and
+// the world's best known: Schönbrunn, the Riesenrad, the Eiffel Tower, the Golden Gate Bridge...): one custom WebGL
+// layer for all of them. Each landmark is one entry of an index with its model in a file of its own: Wien's four in
+// site/data/wien/landmarks.json and site/data/wien/landmarks/<id>.bin (scripts/landmarks.py, from Stadt Wien's building
+// model and OpenStreetMap), the others in site/data/landmarks/index.json (a line each: where it stands and its box)
+// and site/data/landmarks/<id>.bin (scripts/landmarks_world.py, from OpenStreetMap's outlines and published
+// dimensions), whose header also carries its footprint, colours and windows.
 // A model is fetched once it comes into view at city zoom, drawn in place of the plain blocks of its buildings (the
 // map asks hide() and covers() for those), with its columns and statues only close up. Nothing is drawn or computed
 // while none is in view, and the layer never asks for frames of its own: it is drawn when the map is.
@@ -21,7 +25,7 @@ void main() {
 const FS = `#version 300 es
 precision highp float;
 uniform vec3 u_pal[16]; uniform vec3 u_light; uniform float u_sign;
-uniform vec4 u_win; uniform vec4 u_rows[2]; uniform float u_key; uniform vec3 u_tint; uniform float u_spiel; uniform float u_alpha;
+uniform vec4 u_win; uniform vec4 u_rows[2]; uniform float u_key; uniform vec3 u_tint; uniform float u_spiel; uniform float u_alpha; uniform vec4 u_tone;
 uniform float u_real; uniform vec3 u_sun; uniform vec3 u_lightCol; uniform vec3 u_amb; uniform vec3 u_fog; uniform float u_night; uniform vec2 u_cam;
 in vec3 v_p; flat in int v_mat; out vec4 o;
 float band(float x, float a, float b, float w) { return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
@@ -56,6 +60,8 @@ void main() {
     else if (v_mat == 2 || v_mat == 13 || v_mat == 15) c = mix(c, vec3(0.56, 0.63, 0.72), 0.25);
     else if (v_mat == 3) c = mix(c, vec3(0.42, 0.74, 0.68), 0.22);
   }
+  // (a drawn look of one hue, Vektor's dark green: the model's colours toward it, light and dark kept)
+  if (u_tone.a > 0.0) c = mix(c, u_tone.rgb * (0.24 + 0.8 * dot(c, vec3(0.299, 0.587, 0.114))), u_tone.a);
   float winLit = 0.0, glassMask = 0.0;
   if (v_mat == 1 && wall) {
     vec2 t = normalize(vec2(-N.y, N.x));
@@ -133,19 +139,27 @@ void main() {
   o = vec4(col * u_alpha, u_alpha);
 }`;
 
-// style(): how the map's look wants them this frame: { photo } a photo look, { key } their roofs in its key colour, { lit } the
+// style(): how the map's look wants them this frame: { tone } a hue to lean toward (r, g, b, how far), { photo } a photo look, { key } their roofs in its key colour, { lit } the
 // colours' brightness (Realistisch at dusk and night), { draw: false } not drawn (the photo looks from straight above:
 // the photo shows the real roofs). beforeId(): the layer to sit under (the looks' roof pass when one is on), checked as
 // the style changes
-export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady, onTap, tiles, style = () => ({}) }) {
-  const items = [];          // the index's entries, each with its model once loaded
+export function startLandmarks(map, maplibregl, { index, file, sources, beforeId, onReady, onTap, tiles, style = () => ({}) }) {
+  const items = [];          // the indexes' entries, each with its model once loaded
   let gl = null, prog = null, on = true, frameM = null;
   const R = Math.PI / 180;
 
-  fetch(index).then((r) => (r.ok ? r.json() : { items: [] })).then((j) => {
-    for (const e of j.items || []) items.push({ ...e, state: 0 });
-    look();
-  }).catch(() => {});
+  // an index of landmarks ({ index, file(id) }): the world's from the start, a city's own once the map is there
+  // (add). Asked for once; an entry another index already brought is left out
+  const asked = new Set();
+  function add(src) {
+    if (!src?.index || asked.has(src.index)) return;
+    asked.add(src.index);
+    fetch(src.index).then((r) => (r.ok ? r.json() : { items: [] })).then((j) => {
+      for (const e of j.items || []) if (e.id && e.box && !items.some((o) => o.id === e.id)) items.push({ ...e, file: src.file, state: 0 });
+      look();
+    }).catch(() => { asked.delete(src.index); });
+  }
+  for (const src of sources || [{ index, file }]) add(src);
 
   // what is in view (with a margin): fetched once each, then kept
   function inView(e, pad = 0.5) {
@@ -156,16 +170,24 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
     if (map.getZoom() < 13) return;
     for (const e of items) if (e.state === 0 && inView(e)) load(e);
   }
+  // (states: 0 not asked for, 1 on its way, 2 ready, 3 failed: not asked for again on every move)
   async function load(e) {
     e.state = 1;
     try {
-      const r = await fetch(file(e.id));
+      const r = await fetch(e.file(e.id));
       if (!r.ok) throw new Error(r.status);
       e.model = parse(await r.arrayBuffer());
+      // (a slim index leaves the footprint, the houses stood in for, the colours and the windows to the file's header)
+      for (const k of ["cut", "hide", "pal", "win", "key", "tap"]) if (e[k] === undefined && e.model.meta?.[k] !== undefined) e[k] = e.model.meta[k];
+      if (!Array.isArray(e.pal) || e.pal.length !== 16) throw new Error("palette");
+      e.cut ||= []; e.hide ||= []; e.win ||= { bay: 4, w: 1, rows: [] };
+      // (the footprint's own box: the model may be narrower than the ground it clears)
+      e.cbox = e.cut.flat().reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [Infinity, Infinity, -Infinity, -Infinity]);
       e.state = 2;
       // its footprint in Mercator, for taps (every part of it: the Parlament's chamber blocks and ramps are rings of
       // their own beside the main one)
-      e.rings = e.cut.map((r) => r.map(([lon, lat]) => { const m = maplibregl.MercatorCoordinate.fromLngLat([lon, lat], 0); return [m.x, m.y]; }));
+      // (tap: more ground a tap may land on than the model clears of houses, under a wheel seen from its side)
+      e.rings = [...e.cut, ...(e.tap || [])].map((r) => r.map(([lon, lat]) => { const m = maplibregl.MercatorCoordinate.fromLngLat([lon, lat], 0); return [m.x, m.y]; }));
       const a = maplibregl.MercatorCoordinate.fromLngLat(e.at, 0);
       e.mx = a.x; e.my = a.y; e.mm = a.meterInMercatorCoordinateUnits();
       e.pal = new Float32Array(e.pal.flatMap((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)));
@@ -174,30 +196,86 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       e.rowsU = new Float32Array(rows);
       onReady?.(e);
       map.triggerRepaint();
-    } catch { e.state = 0; }
+    } catch { e.state = 3; e.model = null; }
   }
   map.on("moveend", look);
 
   // the map tiles' houses under a model, found by their shape (the ids in the index cover the OpenStreetMap ways; a
   // house the tiles number otherwise, a multipolygon, is found here): looked for once the tiles of a new view are in
   const extra = new Set();
-  let scanned = "";
+  // (again for the same view once more of the tiles' data has come in: a tile that arrives after the map first came
+  // to rest brings houses the first look did not see)
+  let scanned = "", fresh = true;
+  const onData = (ev) => { if (ev.sourceId === tiles?.source) fresh = true; };
+  map.on("sourcedata", onData);
   function scan() {
     const ready = items.filter((e) => e.state === 2 && inView(e, 0.2));
     const key = ready.map((e) => e.id).join() + "|" + map.getZoom().toFixed(1) + map.getCenter().toArray().map((v) => v.toFixed(3)).join();
-    if (!ready.length || key === scanned || !tiles || !map.getSource(tiles.source)) return;
-    scanned = key;
+    if (!ready.length || (key === scanned && !fresh) || !tiles || !map.getSource(tiles.source)) return;
+    scanned = key; fresh = false;
     let added = false;
-    for (const f of map.querySourceFeatures(tiles.source, { sourceLayer: tiles.layer })) {
-      if (f.id == null || extra.has(f.id)) continue;
-      const g = f.geometry, r = g.type === "Polygon" ? g.coordinates[0] : g.type === "MultiPolygon" ? g.coordinates[0][0] : null;
-      if (!r || r.length < 4) continue;
+    const feats = map.querySourceFeatures(tiles.source, { sourceLayer: tiles.layer });
+    const polysOf = (g) => (g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : []);
+    // a house under a model: its middle in the model's footprint, or (a footprint with notches: a star, a church
+    // with its cloister, where the middle of a house inside can fall into a notch) most of its corners
+    const under = (r) => {
+      if (!r || r.length < 4) return false;
+      const n = r.length - 1;
       let x = 0, y = 0;
-      for (let i = 0; i < r.length - 1; i++) { x += r[i][0]; y += r[i][1]; }
-      x /= r.length - 1; y /= r.length - 1;
-      for (const e of ready) if (x > e.box[0] && x < e.box[2] && y > e.box[1] && y < e.box[3] && inRing([x, y], e.cut[0])) { extra.add(f.id); added = true; break; }
+      for (let i = 0; i < n; i++) { x += r[i][0]; y += r[i][1]; }
+      x /= n; y /= n;
+      for (const e of ready) {
+        if (!(x > e.cbox[0] && x < e.cbox[2] && y > e.cbox[1] && y < e.cbox[3])) continue;
+        if (e.cut.some((c) => inRing([x, y], c))) return true;
+        let k = 0;
+        for (let i = 0; i < n; i++) if (e.cut.some((c) => inRing(r[i], c))) k++;
+        if (k >= 0.7 * n) return true;
+      }
+      return false;
+    };
+    // (every part of a house of several: the tiles draw some neighbours as one, the two museums on
+    // Maria-Theresien-Platz, and the model may stand in any of its parts)
+    for (const f of feats) {
+      if (f.id == null || extra.has(f.id)) continue;
+      if (polysOf(f.geometry).some(([r]) => under(r))) { extra.add(f.id); added = true; }
     }
+    // the parts of such a house no model stands in are drawn again as the plain blocks they were (restLayer)
+    let more = false;
+    for (const f of feats) {
+      if (f.id == null || !extra.has(f.id) || f.geometry.type !== "MultiPolygon") continue;
+      for (const poly of f.geometry.coordinates) {
+        const r = poly[0];
+        if (!r || r.length < 4 || under(r)) continue;
+        const k = f.id + ":" + r.length + ":" + r[0][0].toFixed(6) + "," + r[0][1].toFixed(6);
+        if (!rest.has(k)) { rest.set(k, JSON.parse(JSON.stringify({ type: "Feature", properties: f.properties, geometry: { type: "Polygon", coordinates: poly } }))); more = true; }
+      }
+    }
+    if (more) restLayer();
     if (added) onReady?.(null);
+  }
+  // a layer of its own for those parts, under the tiles' houses and painted as they are in every look (restSync, as
+  // the style changes); not drawn while the tiles' houses are not (the city's own building model in their place)
+  const rest = new Map(), restPaint = {};
+  function restLayer() {
+    if (!tiles.house || !map.getLayer(tiles.house)) return;
+    const data = { type: "FeatureCollection", features: [...rest.values()] };
+    if (map.getSource("landmarks-rest")) map.getSource("landmarks-rest").setData(data);
+    else {
+      map.addSource("landmarks-rest", { type: "geojson", data });
+      map.addLayer({ id: "landmarks-rest", type: "fill-extrusion", source: "landmarks-rest", minzoom: map.getLayer(tiles.house).minzoom ?? 14 }, tiles.house);
+      for (const k in restPaint) delete restPaint[k];
+    }
+    restSync();
+  }
+  function restSync() {
+    if (!rest.size || !map.getLayer("landmarks-rest") || !map.getLayer(tiles.house)) return;
+    for (const p of ["fill-extrusion-color", "fill-extrusion-height", "fill-extrusion-base", "fill-extrusion-opacity", "fill-extrusion-vertical-gradient"]) {
+      const v = map.getPaintProperty(tiles.house, p), k = JSON.stringify(v ?? null);
+      if (restPaint[p] !== k && v !== undefined) { restPaint[p] = k; map.setPaintProperty("landmarks-rest", p, v); }
+    }
+    const off = JSON.stringify(map.getFilter(tiles.house) ?? null) === '["<",["zoom"],0]';
+    const vis = off ? "none" : map.getLayoutProperty(tiles.house, "visibility") || "visible";
+    if ((map.getLayoutProperty("landmarks-rest", "visibility") || "visible") !== vis) map.setLayoutProperty("landmarks-rest", "visibility", vis);
   }
   map.on("idle", scan);
 
@@ -226,7 +304,7 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       for (let j = 0; j < p.i.length; j++) ix[ai + j] = p.i[j] + at;
       at += p.v.length / 4; ai += p.i.length;
     }
-    return { q: H.q, far, lo, near: { v, i: ix } };
+    return { q: H.q, far, lo, near: { v, i: ix }, meta: H.meta };
   }
 
   function upload(m) {
@@ -249,7 +327,7 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       const p = gl.createProgram();
       gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p);
       prog = { p, a_pos: gl.getAttribLocation(p, "a_pos"), a_mat: gl.getAttribLocation(p, "a_mat") };
-      for (const u of ["u_matrix", "u_m", "u_q", "u_pal", "u_light", "u_sign", "u_win", "u_rows", "u_key", "u_tint", "u_spiel", "u_alpha", "u_real", "u_sun", "u_lightCol", "u_amb", "u_fog", "u_night", "u_cam"]) prog[u] = gl.getUniformLocation(p, u);
+      for (const u of ["u_matrix", "u_m", "u_q", "u_pal", "u_light", "u_sign", "u_win", "u_rows", "u_key", "u_tint", "u_spiel", "u_alpha", "u_tone", "u_real", "u_sun", "u_lightCol", "u_amb", "u_fog", "u_night", "u_cam"]) prog[u] = gl.getUniformLocation(p, u);
     },
     onRemove() {
       for (const e of items) for (const k of ["gFar", "gNear", "gLo"]) if (e[k]) { gl.deleteVertexArray(e[k].vao); e[k].bufs.forEach((b) => gl.deleteBuffer(b)); }
@@ -284,6 +362,7 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       gl.uniform1f(prog.u_key, st.key ? 1 : 0);
       gl.uniform1f(prog.u_spiel, st.photo ? 0 : 1);
       gl.uniform1f(prog.u_alpha, alpha);
+      gl.uniform4fv(prog.u_tone, st.tone || [0, 0, 0, 0]);
       // (the photo looks: the stone a little warmer, toward their plaster; then a pixel on a roof's edge, mixed with the
       // wall in the smoothed edges, has red and blue apart and their roof pass gives it a dark eave, as their houses'
       // lids, instead of taking it for a roof far higher and painting it with the photo of somewhere else)
@@ -319,6 +398,8 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
         gl.uniform1f(prog.u_m, e.mm); gl.uniform1f(prog.u_q, e.model.q);
         if (isReal && centerM) gl.uniform2f(prog.u_cam, (centerM.x - e.mx) / e.mm, -(centerM.y - e.my) / e.mm);
         gl.uniform3fv(prog.u_pal, e.pal); gl.uniform4fv(prog.u_win, e.winU); gl.uniform4fv(prog.u_rows, e.rowsU);
+        // (key: false: a model whose roofs are its shape, a spire, a shell, a lattice: never the photo's roof on them)
+        gl.uniform1f(prog.u_key, st.key && e.key !== false ? 1 : 0);
         if (fading) {
           // depth pre-pass so translucent fade shows only the front-most surface with no internal bleed
           gl.disable(gl.BLEND); gl.colorMask(false, false, false, false); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
@@ -344,6 +425,7 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
     if (!map.getLayer("landmarks")) return;
     const want = beforeId?.(), o = map.getLayersOrder(), i = o.indexOf("landmarks");
     if (want && o[i + 1] !== want && map.getLayer(want)) map.moveLayer("landmarks", want);
+    restSync();
   }
   map.on("styledata", place);
 
@@ -359,7 +441,7 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
     if (!frameM) return false;
     for (const e of items) {
       if (e.state !== 2 || !inView(e, 0)) continue;
-      for (const r of e.rings) for (const f of [0, 0.5, 1]) {
+      for (const r of e.rings) for (const f of [0, 0.25, 0.5, 0.75, 1]) {
         const ring = r.map(([x, y]) => project(x, y, f * e.h * e.mm));
         if (ring.some((p) => !p)) continue;
         if (inRing([pt.x, pt.y], ring)) { onTap?.(e); return true; }
@@ -378,13 +460,17 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       for (let i = 0; i < r.length - 1; i++) { x += r[i][0]; y += r[i][1]; }
       x /= Math.max(1, r.length - 1); y /= Math.max(1, r.length - 1);
       for (const e of items) {
-        if (e.state !== 2 || x < e.box[0] || x > e.box[2] || y < e.box[1] || y > e.box[3]) continue;
+        if (e.state !== 2 || x < e.cbox[0] || x > e.cbox[2] || y < e.cbox[1] || y > e.cbox[3]) continue;
         if (e.cut.some((c) => inRing([x, y], c))) return true;
       }
       return false;
     },
     show(v) { on = v; map.triggerRepaint(); },
-    remove() { map.off("moveend", look); map.off("idle", scan); map.off("styledata", place); if (map.getLayer("landmarks")) map.removeLayer("landmarks"); },
+    add,
+    // (for tests: each landmark's state, see load)
+    state: () => Object.fromEntries(items.map((e) => [e.id, e.state])),
+    list: () => items.map((e) => ({ id: e.id, state: e.state, box: e.box, cut: e.cut || [] })),
+    remove() { map.off("moveend", look); map.off("idle", scan); map.off("sourcedata", onData); map.off("styledata", place); if (map.getLayer("landmarks")) map.removeLayer("landmarks"); if (map.getLayer("landmarks-rest")) { map.removeLayer("landmarks-rest"); map.removeSource("landmarks-rest"); } },
     place,
   };
 }
