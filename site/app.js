@@ -1,10 +1,10 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261212165119";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261212165119";
-import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261212165119";
-import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261212165119";
-const V = "20261212165119"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261212165342";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261212165342";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261212165342";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261212165342";
+const V = "20261212165342"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "29e49083297d";
@@ -131,7 +131,7 @@ function bodenOn() {
 }
 // (asked before the looks' list below is made: by the setting's own word)
 function bodenApply() { if (bodenOn()) boden?.apply(); }
-const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-voice-pick", "tv-voice-rate", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge", "tv-nav-ok", "tv-events"];
+const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-voice-pick", "tv-voice-rate", "tv-chime", "tv-veh", "tv-rentals", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge", "tv-nav-ok", "tv-events"];
 // (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
 // site/move.js, only keeps the address apart from the one browsers may still redirect, and goes at once)
 const MOVED_IN = (() => {
@@ -3351,8 +3351,12 @@ async function openCard(f) {
   if (cat.key === "flughafen") showAirBoard(cardPlace);
   // a charger: its plugs and power, and how many points are free when there is a live reading (site/charging.mjs)
   if (cat.key === "laden") charging().then((m) => m.showCard(me, f.properties.name)).catch(() => {});
-  // a stop of a capital whose departures come from its own timetable (Zagreb, Krefeld: feeds.json "deps")
-  if (f.properties.d < 0 && (cat.key === "tram" || cat.key === "bahnhof" || cat.key === "bus")) capitalDepartures(me, cat.key);
+  // a stop of a capital whose departures come from its own timetable (Zagreb, Krefeld: feeds.json "deps"),
+  // else live global GTFS departures anywhere worldwide (site/gtfs-global.mjs)
+  const isStop = cat.key === "ubahn" || cat.key === "bahnhof" || cat.key === "fernbahnhof" || cat.key === "tram" || cat.key === "bus";
+  if (f.properties.d < 0 && isStop) {
+    if (!capitalDepartures(me, cat.key)) showGlobalDepartures(me, cat.key);
+  }
   if (f.properties.d < 0) return;
   let det = DET.get(f.properties.d);
   if (!det && DREF.has(f.properties.d)) {
@@ -3366,6 +3370,7 @@ async function openCard(f) {
   // (a taxi rank's operator and number of places at 9 and 10)
   const [hours, addr, web, phone, cuisine, wheel, lines, diva, buses, operator, places] = det;
   if (diva) showDepartures(diva, cardPlace, f.properties.k);
+  else if (isStop) showGlobalDepartures(cardPlace, f.properties.k);
   if (hours) {
     const open = openNow(hours);
     if (open !== null) {
@@ -4087,10 +4092,178 @@ function capitalDepartures(place, tapped) {
     box.hidden = false;
     return true;
   };
-  if (!render()) return;
+  if (!render()) return false;
   clearInterval(depTimer);
   const until = Date.now() + 3 * 60000;
   depTimer = setInterval(() => { if (Date.now() > until || !render()) clearInterval(depTimer); }, 30000);
+  return true;
+}
+
+/* ---------- worldwide GTFS & GBFS integration (site/gtfs-global.mjs, site/rentals.mjs, site/world-vehicles.mjs) ----------
+   On-demand live departures for any stop outside Vienna, worldwide live bikes/e-scooters/mopeds layer,
+   worldwide live transit vehicles outside Austria/FEEDS, and worldwide transit routing outside Austria. */
+let gtfsGlobalProm = null;
+const gtfsGlobal = () => (gtfsGlobalProm ??= import(`./gtfs-global.mjs?v=${V}`));
+
+async function showGlobalDepartures(place, tapped) {
+  const box = $("cardDeps");
+  const first = tapped === "fernbahnhof" ? ["Zug", "S-Bahn"] : tapped === "bahnhof" ? ["S-Bahn", "Zug"] : tapped === "ubahn" ? ["U-Bahn"] : tapped === "tram" ? ["Straßenbahn"] : tapped === "bus" ? ["Bus"] : [];
+  const rank = (k) => (first.includes(k) ? -10 + first.indexOf(k) : ({ "S-Bahn": 0, "Zug": 1, "U-Bahn": 2, "Straßenbahn": 3, "Bus": 4, "Fähre": 5, "Seilbahn": 6 }[k] ?? 7));
+  let stationId = null;
+  const load = async () => {
+    try {
+      const m = await gtfsGlobal();
+      if (cardPlace !== place) return false;
+      if (!stationId) {
+        const st = await m.findStation(place.pos[1], place.pos[0], place.name);
+        if (!st || cardPlace !== place) return false;
+        stationId = st.id;
+      }
+      const data = await m.stationDepartures(stationId);
+      if (!data || cardPlace !== place) return false;
+      const groups = new Map();
+      for (const l of data.lines || []) { const k = l.kind || "Andere"; (groups.get(k) || groups.set(k, []).get(k)).push(l); }
+      const order = [...groups.keys()].sort((a, b) => rank(a) - rank(b));
+      const badges = [];
+      for (const k of order) {
+        const seenL = new Set();
+        for (const l of groups.get(k)) if (!seenL.has(l.line)) { seenL.add(l.line); badges.push(badge(l.line, l.colour)); }
+      }
+      if (badges.length) { $("cardLines").replaceChildren(...badges.slice(0, 18)); $("cardLines").hidden = false; }
+      const kids = [];
+      for (const k of order) {
+        kids.push(Object.assign(document.createElement("div"), { className: "deps-head", textContent: tr(k) }));
+        for (const x of groups.get(k).sort((a, b) => a.mins[0] - b.mins[0]).slice(0, 8)) {
+          const row = document.createElement("div"); row.className = "dep";
+          const to = document.createElement("span"); to.className = "dep-to"; to.textContent = x.towards;
+          const notes = [];
+          if (x.late >= 2) notes.push(tr("{n} min später", { n: x.late }));
+          if (x.platform) notes.push(tr("Steig {p}", { p: x.platform }));
+          if (notes.length) to.append(Object.assign(document.createElement("small"), { className: x.late >= 2 ? "dep-late" : "dep-note", textContent: notes.join(" · ") }));
+          const t = document.createElement("span"); t.className = "dep-min" + (x.live ? " is-live" : "");
+          t.textContent = x.mins.map((v) => (v <= 0 ? (LANG === "de" ? "jetzt" : navText("now")) : v)).join(", ") + (x.mins.some((v) => v > 0) ? " min" : "");
+          row.append(badge(x.line, x.colour), to, t);
+          kids.push(row);
+        }
+      }
+      if (!kids.length) return false;
+      kids.push(Object.assign(document.createElement("p"), { className: "dep-src", textContent: tr("{src}, ohne Gewähr.", { src: data.source }) }));
+      box.replaceChildren(...kids);
+      box.hidden = false;
+      return true;
+    } catch { return false; }
+  };
+  if (!(await load()) || cardPlace !== place) return;
+  clearInterval(depTimer);
+  const until = Date.now() + 3 * 60000;
+  depTimer = setInterval(() => {
+    if (Date.now() > until || cardPlace !== place) { clearInterval(depTimer); return; }
+    if (!document.hidden) load();
+  }, 60000);
+}
+
+function openRentalCard(item) {
+  if (!item) return;
+  liveAt.m?.closeSheet();
+  plainCardHead();
+  const card = $("card");
+  card.dataset.kind = "rental";
+  map.doubleClickZoom.disable();
+  const isScooter = item.formFactor === "SCOOTER_STANDING";
+  const isMoped = item.formFactor === "MOPED";
+  const kindLabel = item.kind === "station" ? tr("Leihstation") : tr(isScooter ? "E-Scooter" : isMoped ? "E-Moped" : "Leihrad");
+  cardPlace = { pos: item.pos.slice(), name: item.name };
+  const bikeCat = CATS.find((c) => c.key === "citybike") || CATS[0];
+  $("cardIcon").src = svgUrl(iconSvg(bikeCat));
+  $("cardName").textContent = item.name;
+  $("cardKind").textContent = [item.provider, kindLabel].filter(Boolean).join(" · ");
+  $("cardKind").hidden = false;
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardSrc", "cardDeps", "cardAir"]) $(id).hidden = true;
+  clearInterval(depTimer); clearInterval(airTimer);
+  $("cardStatus").hidden = false;
+  $("cardStatus").dataset.open = item.count > 0 ? "true" : "false";
+  $("cardStatus").textContent = item.count > 0
+    ? (item.kind === "station" ? `${item.count} ${tr("Verfügbar")}` : tr("Verfügbar"))
+    : tr("Keine frei");
+  const lines = [];
+  if (item.breakdown?.length) {
+    lines.push(item.breakdown.map((b) => `${b.count}× ${b.name}`).join(" · "));
+  }
+  if (item.docks > 0) lines.push(`${item.docks} ${tr("freie Docks")}`);
+  if (lines.length) {
+    $("cardHours").textContent = lines.join("\n");
+    $("cardHours").hidden = false;
+  }
+  if (item.url && /^https?:\/\//i.test(item.url)) {
+    $("cardWeb").href = item.url;
+    $("cardWeb").textContent = `${tr("Ausleihen")} ›`;
+    $("cardWeb").hidden = false;
+  }
+  $("cardSrc").textContent = tr("{src}, ohne Gewähr.", { src: "cuzimmartin.dev (Global GTFS)" });
+  $("cardSrc").hidden = false;
+  $("cardReport").hidden = true;
+  $("cardRoute").hidden = false;
+  card.hidden = false;
+  placeCard();
+  renderSave();
+  document.body.classList.add("card-open");
+}
+
+function openWorldVehicleCard(it) {
+  if (!it) return;
+  liveAt.m?.closeSheet();
+  plainCardHead();
+  const card = $("card");
+  card.dataset.kind = "fahrzeug";
+  map.doubleClickZoom.disable();
+  cardPlace = { pos: (it.cur || it.p1).slice(), name: `${it.kind} ${it.line}` };
+  const stopCat = CATS.find((c) => c.key === (it.mode === "SUBWAY" ? "ubahn" : it.mode === "TRAM" ? "tram" : it.mode === "BUS" ? "bus" : "bahnhof")) || CATS[0];
+  $("cardIcon").src = svgUrl(iconSvg(stopCat));
+  $("cardName").textContent = `${it.kind} ${it.line}`;
+  $("cardKind").textContent = it.to ? tr("Nächster Halt: {to}", { to: it.to }) : it.kind;
+  $("cardKind").hidden = false;
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardSrc", "cardDeps", "cardAir"]) $(id).hidden = true;
+  clearInterval(depTimer); clearInterval(airTimer);
+  $("cardLines").replaceChildren(badge(it.line, it.colour));
+  $("cardLines").hidden = false;
+  $("cardStatus").hidden = false;
+  $("cardStatus").dataset.open = it.delay >= 3 ? "soon" : "true";
+  $("cardStatus").textContent = it.delay >= 2 ? tr("{n} min später", { n: it.delay }) : (it.realtime ? tr("pünktlich") : tr("nach Fahrplan"));
+  if (it.from && it.to) {
+    $("cardAddr").textContent = `${it.from} → ${it.to}`;
+    $("cardAddr").hidden = false;
+  }
+  $("cardSrc").textContent = tr("{src}, ohne Gewähr.", { src: it.source });
+  $("cardSrc").hidden = false;
+  $("cardReport").hidden = true;
+  $("cardRoute").hidden = true;
+  card.hidden = false;
+  placeCard();
+  document.body.classList.add("card-open");
+}
+
+let rentalsM = null, rentalsProm = null;
+const rentalsOn = () => localStorage.getItem("tv-rentals") === "on";
+function syncRentals() {
+  const want = rentalsOn();
+  $("lpRentals")?.setAttribute("aria-pressed", String(want));
+  if (!want && !rentalsM) return;
+  (rentalsProm ??= import(`./rentals.mjs?v=${V}`).then((m) => (rentalsM = m.startRentals(map, { onPick: openRentalCard, tr }))))
+    .then((m) => m.set(rentalsOn())).catch((e) => console.warn("rentals", e));
+}
+
+let worldVehM = null, worldVehProm = null;
+function wantWorldVehicles() {
+  if (!WORLD || !vehOn() || flying || nav.on || map.getZoom() < 13.5) return false;
+  const c = map.getCenter().toArray();
+  if (transitAt(c) || inAustria(c)) return false;
+  return true;
+}
+function syncWorldVehicles() {
+  const want = wantWorldVehicles();
+  if (!want) { worldVehM?.stop(); return; }
+  (worldVehProm ??= import(`./world-vehicles.mjs?v=${V}`).then((m) => (worldVehM = m.startWorldVehicles(map, { active: wantWorldVehicles, onTap: openWorldVehicleCard }))))
+    .then((m) => m.sync()).catch((e) => console.warn("world-vehicles", e));
 }
 
 /* ---------- live from Vienna: disruptions and lifts out of order (Wiener Linien), free bikes (WienMobil Rad), roadworks
@@ -4648,9 +4821,11 @@ const transitAt = (p) => (inWien(p) ? "wien" : Object.keys(FEEDS).find((k) => {
 async function maybeVehicles() {
   // (no city's Öffis swapped in while flying along: the camera's middle crosses cities at cruise, and each swap is a
   // city's timetable loaded and decoded mid-flight; the city under the aircraft's end comes after it)
-  if (vehLoading || !vehOn() || flying || map.getZoom() < 12.5) return;
+  if (vehLoading || !vehOn() || flying || map.getZoom() < 12.5) { syncWorldVehicles(); return; }
   const at = transitAt(map.getCenter().toArray());
-  if (!at || at === vehCity) return;
+  if (!at) { syncWorldVehicles(); return; }
+  worldVehM?.stop();
+  if (at === vehCity) return;
   // another city's Öffis: the ones before leave the map (their card, a ride along with them end)
   if (vehicles) { if (riding && !trains?.owns(riding.key)) stopRide(); if ($("card").dataset.kind === "fahrzeug" && !trains?.owns(shownVehicle?.key)) closeCard(); vehicles.remove(); vehicles = null; }
   vehCity = at;
@@ -8719,14 +8894,31 @@ async function transitRoute(later) {
         dep = (firstRide ? firstRide.t0 : dep) + 60 - (firstRide ? res.legs[0].t1 - res.legs[0].t0 : 0);
       }
     } else {
-      const r = await api(`/api/trip?from=${fmtCoord(origin())}&to=${fmtCoord(waypoint.pos)}${whenQuery(later)}${access ? "&rollstuhl=1" : ""}`, 60000);
-      if (!r.ok) throw new Error(r.status);
-      found = (await r.json()).trips || [];
+      const oPos = origin(), dPos = waypoint.pos;
+      const outsideAT = WORLD && (!inAustria(oPos) || !inAustria(dPos));
+      const globalIso = () => {
+        if (later?.iso) return later.iso;
+        if (later?.date && later?.time) {
+          const y = later.date.slice(0, 4), mo = later.date.slice(4, 6), da = later.date.slice(6, 8);
+          const hh = later.time.slice(0, 2), mm = later.time.slice(2, 4);
+          return new Date(`${y}-${mo}-${da}T${hh}:${mm}:00`).toISOString();
+        }
+        if (whenMode !== "now" && $("whenInput").value) return new Date($("whenInput").value).toISOString();
+        return null;
+      };
+      if (!outsideAT) {
+        const r = await api(`/api/trip?from=${fmtCoord(oPos)}&to=${fmtCoord(dPos)}${whenQuery(later)}${access ? "&rollstuhl=1" : ""}`, 60000);
+        if (r.ok) found = (await r.json()).trips || [];
+      }
+      if (outsideAT || !found.length) {
+        const m = await gtfsGlobal();
+        found = await m.planJourneys(oPos, dPos, { time: globalIso(), arriveBy: whenMode === "arr" && !later, wheelchair: access });
+      }
     }
   } catch { found = []; }
   if (seq !== transitSeq || !waypoint) return;
-  // "now": the Wiener Linien planner also answers with trips that already began (the walk to the stop started earlier)
-  if (whenMode === "now") found = found.filter((t) => !begun(t));
+  // "now": the Wiener Linien planner also answers with trips that already began (skip Vienna-clock check for global GTFS trips in other timezones)
+  if (whenMode === "now") found = found.filter((t) => t.source || !begun(t));
   found = pickTrips(found, 5);
   const added = later ? found.filter((t) => !tripList.some((x) => tripKey(x) === tripKey(t))) : found;
   tripList = later ? tripList.concat(added) : added;
@@ -13224,7 +13416,7 @@ async function previewVoice(id, btn) {
     else { trainsGate = true; maybeTrains(); }
   });
   $("setVehicles").checked = vehOn();
-  $("setVehicles").addEventListener("change", (e) => { localStorage.setItem("tv-veh", e.target.checked ? "on" : "off"); if (vehicles) vehicles.show(e.target.checked); else maybeVehicles(); });
+  $("setVehicles").addEventListener("change", (e) => { localStorage.setItem("tv-veh", e.target.checked ? "on" : "off"); if (vehicles) vehicles.show(e.target.checked); else maybeVehicles(); syncWorldVehicles(); });
   $("setBauten").checked = bkmOn;
   $("setBauten").addEventListener("change", (e) => { bkmOn = e.target.checked; localStorage.setItem("tv-bkm", bkmOn ? "on" : "off"); bkmUpdate(); viaUpdate(); map.triggerRepaint(); });
   // a word with a hyphen ("U-Bahn", "KI-Stimme") never breaks at it: the panel's hyphens between letters do not break
@@ -13867,7 +14059,8 @@ function syncLayersPop() {
   $("lpTraffic")?.setAttribute("aria-pressed", String(trafficOn()));
   if ($("lpTraffic")) $("lpTraffic").hidden = WORLD;
   $("lpWarn")?.setAttribute("aria-pressed", String(warnOn()));
-  $("lpVeh")?.setAttribute("aria-pressed", String(!!$("setVeh")?.checked));
+  $("lpVeh")?.setAttribute("aria-pressed", String(!!$("setVehicles")?.checked));
+  $("lpRentals")?.setAttribute("aria-pressed", String(rentalsOn()));
   $("lpAir")?.setAttribute("aria-pressed", String(!!$("setAir")?.checked));
 }
 function toggleLayersPop(force) {
@@ -13901,14 +14094,20 @@ $("lpTraffic")?.addEventListener("click", () => {
   syncLayersPop();
 });
 $("lpWarn")?.addEventListener("click", () => { $("setWarn")?.click(); syncLayersPop(); });
-$("lpVeh")?.addEventListener("click", () => { $("setVeh")?.click(); syncLayersPop(); });
+$("lpVeh")?.addEventListener("click", () => { $("setVehicles")?.click(); syncLayersPop(); });
+$("lpRentals")?.addEventListener("click", () => {
+  try { localStorage.setItem("tv-rentals", rentalsOn() ? "off" : "on"); } catch {}
+  syncRentals();
+  syncLayersPop();
+});
 $("lpAir")?.addEventListener("click", () => { $("setAir")?.click(); syncLayersPop(); });
 addEventListener("pointerdown", (e) => {
   const pop = $("layersPop");
   if (pop && !pop.hidden && !pop.contains(e.target) && e.target !== $("layersBtn") && !$("layersBtn")?.contains(e.target)) toggleLayersPop(false);
 }, true);
 addEventListener("keydown", (e) => { if (e.key === "Escape" && $("layersPop") && !$("layersPop").hidden) toggleLayersPop(false); });
-map.on("load", () => { if (terrain3d || lookChosen() === "aufbau") applyTerrain3d(); syncLayersPop(); });
+const initLayersPop = () => { if (terrain3d || lookChosen() === "aufbau") applyTerrain3d(); syncLayersPop(); if (rentalsOn()) syncRentals(); syncWorldVehicles(); };
+if (map.getLayer("block")) initLayersPop(); else map.once("load", initLayersPop);
 applyLook();
 lookNotes();
 /* ---------- Entdeckt (site/explored.mjs, docs/explored.md, Bogen page "Entdeckt"): the places you have been, as fog
