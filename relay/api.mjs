@@ -42,6 +42,7 @@
 //                            (/api, Austria and worldwide) and reverse lookup (/reverse) goes there first and komoot's
 //                            Photon only when it does not answer. Unset: komoot only, as before.
 import worker from "../worker.js";
+import { hosts, limitedBody, roadworks } from "./works.mjs";
 
 const env = (k, d = "") => { try { return Deno.env.get(k) ?? d; } catch { return d; } };
 const num = (k, d) => (Number.isFinite(Number(env(k))) && env(k) !== "" ? Number(env(k)) : d);
@@ -65,6 +66,7 @@ export const USER_AGENT = "nenaj-maps-api/1.0 (+https://github.com/marselnenaj/t
 // - GeoSphere's Warn API, eHYD's gauges (gis.lfrz.gv.at), OpenHolidays: no number published; one answer for all of
 //   Austria each, kept 10 minutes, 15 minutes and a day: a few requests an hour, a second apart (docs/live-at.md).
 export const SERVICES = {
+  ...Object.fromEntries(hosts.map(host => [host, { gap: 1000, conc: 1, wait: 8000 }])),
   "nominatim.openstreetmap.org": { gap: 1100, conc: 1, wait: 3000 },
   "routing.openstreetmap.de": { gap: 1000, conc: 2, wait: 8000 },
   "valhalla1.openstreetmap.de": { gap: 1000, conc: 2, wait: 8000 },
@@ -85,7 +87,7 @@ export const SERVICES = {
 };
 // a request the cap turns away: worker.js tells it from a service that does not answer by .busy
 const busyError = (host) => Object.assign(new TypeError(`${host} busy`), { busy: true });
-const INTERFACES = new Set(["departures", "trip", "route", "geocode", "reverse", "stoerungen", "raeder", "baustellen", "verkehr", "fahrzeug", "live", "live2", "warnungen", "warnungen-welt", "pegel", "feiertage", "gtfs"]);
+const INTERFACES = new Set(["departures", "trip", "route", "geocode", "reverse", "stoerungen", "raeder", "baustellen", "verkehr", "roadworks", "fahrzeug", "live", "live2", "warnungen", "warnungen-welt", "pegel", "feiertage", "gtfs"]);
 const DEFAULT_ORIGINS = "https://maps.nenaj.at,https://world.nenaj.at,tinymaps://app,https://appassets.androidplatform.net";
 
 // a URL in a log line: host and path only, never the query (search text, coordinates)
@@ -229,7 +231,7 @@ export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), s
       // (tests: the service at another address, its path prefixed)
       const to = override[host] ? new URL(override[host].replace(/\/+$/, "") + url.pathname + url.search) : url;
       count(host).asked++;
-      const res = await realFetch(to, { ...init, headers, redirect: "follow" });
+      const res = await realFetch(to, { ...init, headers, redirect: init?.redirect || "follow" });
       // asked to wait (429, or 503 with a Retry-After): nothing more to this service for as long as it says, 10 s to
       // 10 minutes, a minute when it does not say
       if (res.status === 429 || (res.status === 503 && res.headers.has("Retry-After"))) {
@@ -246,8 +248,7 @@ export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), s
       // buffer body inside ask() with a 10 MB cap so slow/broken streams keep the concurrency slot and never leak raw URLs
       const cl = Number(res.headers.get("Content-Length") || 0);
       if (cl > 10 << 20) { await res.body?.cancel(); throw new TypeError("response too large"); }
-      const body = await res.arrayBuffer();
-      if (body.byteLength > 10 << 20) throw new TypeError("response too large");
+      const body = await limitedBody(res.body, 10 << 20);
       return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
     } catch (e) {
       if (e?.busy) throw e;
@@ -367,7 +368,7 @@ export function createApiRelay(opts = {}) {
   else Object.defineProperty(globalThis, "caches", { value: { default: cache }, configurable: true });
   const ENV = {
     // (worker.js: its own spacing off, the caps here hold for everyone; never hand a question on to a relay)
-    API_GATE: "relay",
+    API_GATE: "relay", ROADWORKS: roadworks(upstream, cache, { log }),
     LIVE_EVERY: opts.liveEvery ?? env("LIVE_EVERY", "120"), LIVE_FRESH: opts.liveFresh ?? env("LIVE_FRESH", "25"),
     // (worker.js reaches its files only for the pages, never for /api/: there are none here)
     ASSETS: { fetch: () => new Response("not here", { status: 404 }) },

@@ -39,6 +39,8 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   when paying directly, from E-Control's register of Austria's public charge points; the car route planner and the
   navigation list the free ones near you, at the destination or on the way, and take one as a stop
   (see [docs/charging.md](docs/charging.md)).
+- **[Current roadworks](docs/roadworks.md).** Zoom in and tap a traffic cone for the dates in local time,
+  the road authority's notice and the source. Coverage varies by road and region. Switch the cones off under Layers.
 - **Weather warnings, motorway traffic and river levels.** Official severe-weather warnings from GeoSphere Austria
   (and worldwide from DWD, MET Norway, SMHI, NOAA/NWS and Environment Canada) as faint areas in their colour, a note at
   the top while you look at one, and a line in the route planner when a route crosses one before you arrive; ASFINAG

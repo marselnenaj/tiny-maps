@@ -38,6 +38,7 @@ de: Alle weltweiten Öffi- und Bahnhofsfoto-Abfragen laufen über unseren eigene
 Major visual upgrade across the Realistic look, all 3D aircraft and cockpits, and all 3D transit vehicles, cabs and trains, plus server-side privacy proxying for global transit lookups.
 
 **Maps**
+- Zoom in and tap a traffic cone for current roadworks, their dates and the local authority’s notice. Where open data is available, the layer can be switched on and off under Layers.
 - Realistic look (`Realistisch`): expanded from 5 to 12 regionally weighted architectural styles (Gründerzeit, Art Nouveau, Baroque, red-brick/loft, Gemeindebau, post-war modernist, stone and timber, glass towers, alpine chalets, Mediterranean and low halls) with per-house variation in bay widths, storeys, shutters, striped awnings, shopfronts and night room lighting.
 - Realistic roofs: true 3D pitched, hipped, half-hipped, mansard and shed roofs alongside parapet flat roofs, complete with terracotta tile, slate, zinc, copper, chimneys, skylights and rooftop plant rooms, locked smoothly to 3D terrain elevation while zooming.
 

@@ -1,0 +1,59 @@
+# Roadworks in Asia and Oceania, and sources checked elsewhere
+
+Checked 13 December 2026. [Feed definitions](../relay/works-world.mjs) give the requests,
+bounds, local time zones and credits. Run `node scripts/test_works_world.mjs` offline.
+The times describe the reported restriction or work period. The crews may work in shifts.
+Where a road is a line the pin uses a vertex halfway through the first line's list of points.
+
+## In the map
+
+| Area and publisher | Licence | What a pin means |
+| --- | --- | --- |
+| Australia, [National Freight Data Hub](https://catalogue.data.infrastructure.gov.au/dataset/harmonised-national-roadworks-and-road-closures) via [Digital Atlas](https://www.arcgis.com/sharing/rest/content/items/347fff3d5d3746459cee8044e7995b16?f=pjson) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) on the published service | State-managed roads in NSW, ACT, QLD, NT, SA, VIC and TAS. One query per jurisdiction to stay below the 2,000 feature limit. Daily archive, accept captures within 24 hours. Roadworks or closures classified as roadworks only. Check both dates, with an open end allowed for explicit CURRENT status. Exclude building construction. |
+| [Main Roads Western Australia](https://catalogue.data.wa.gov.au/dataset/mrwa-webeoc-roadworks) | [CC BY 4.0 with publisher notice](https://www.arcgis.com/sharing/rest/content/items/fd5f10e101a9415aa26884c403e16849?f=pjson) | WebEOC work period including estimated completion, in Perth time. |
+| [Wodonga Council, Victoria](https://www.arcgis.com/home/item.html?id=166e7348dc5248a98ba8bd5123503457) | CC BY 4.0 | Local street restrictions for construction only, filtered to dates in effect. The council and state may report the same road independently. |
+| [NZ Transport Agency Waka Kotahi](https://www.arcgis.com/sharing/rest/content/items/ff0c25d3abcc49668703f0e8c2cfdf83?f=pjson) | CC BY 4.0 | [State highways](https://services.arcgis.com/CXBb7LAjgIIdcsPt/ArcGIS/rest/services/NZTA_Highway_Information/FeatureServer), active road work and area warnings explicitly classified as works. Check both dates. Hide the end when the agency says until further notice. |
+| [Hong Kong Transport Department](https://data.gov.hk/en-data/dataset/hk-td-tis_18-roadworks-location) | [DATA.GOV.HK terms](https://data.gov.hk/en/terms-and-conditions), including acknowledgement and indemnity | Lane-affecting works on roads with speed limits of at least 70 km/h. Require both the reported period and In Progress status. [Field definitions](https://static.data.gov.hk/td/roadworks-location/dataspec/roadworks_location_data_specification.pdf). |
+| [Taipei City Public Works Department](https://data.gov.tw/en/datasets/145614) | [Open Government Data License 1.0](https://data.gov.tw/license) | Today's work list, current dates, road obstruction and site remaining in place. Include published working hours in the detail. |
+| [New Taipei City Public Works Department](https://data.gov.tw/dataset/177913) | [Open Government Data License 1.0](https://data.gov.tw/license) | The city's ten-minute excavation list. Require a check-in within the current approval period. The displayed start is the check-in time. |
+
+Both Taiwan feeds use [TWD97 / TM2 zone 121](https://epsg.io/3826) metres.
+Convert to longitude and latitude locally. Add 1911 to Minguo years and include the
+last local date. Only the worksite fields go to the map. Personnel names and phone
+numbers in the upstream records stay out of responses and fixtures.
+
+## Also checked
+
+These are leads for further coverage. The reason given applies to the specific source
+checked. A failed request describes the test environment on the day of the check.
+
+| Area | Source and finding |
+| --- | --- |
+| Australia | [Queensland traffic](https://www.data.qld.gov.au/dataset/131940-traffic-and-travel-information-geojson-api), [Transport for NSW](https://opendata.transport.nsw.gov.au/developers/api-basics) and [Victoria disruptions](https://discover.data.vic.gov.au/dataset/planned-disruptions-road) require credentials for the direct feeds. [Gold Coast](https://www.arcgis.com/home/item.html?id=3830da0d72f54610a26b9e842d8710ad) returned historical closures marked active, only a special event passed the time check. |
+| New Zealand and Pacific islands | [Ashburton](https://www.arcgis.com/home/item.html?id=14c0cfb83ed645a9ad286d8dcf43296c) closures lack a clear works reason. [Waimakariri](https://www.arcgis.com/home/item.html?id=0c9bf563f8c549569f35bd0a1cdf8e22) had an empty layer. [Pacific Data Hub](https://pacificdata.org/data/dataset/?res_format=GeoJSON&tags=roads) lists road networks. |
+| Taiwan and Hong Kong | [Taichung](https://data.gov.tw/en/datasets/105203) and [police reports](https://data.gov.tw/dataset/15221) repeatedly timed out. [Tainan](https://data.gov.tw/dataset/146234) download host failed DNS. [Provincial highways](https://data.gov.tw/dataset/161171) require an API key. [Hong Kong excavation permits](https://data.gov.hk/en-data/dataset/hk-hyd-xpmsteam-xpms-data) alone cannot confirm activity. |
+| Japan | [JARTIC](https://www.jartic.or.jp/service/opendata/) road restrictions do not establish active construction. [Matsudo](https://www.city.matsudo.chiba.jp/shisei/keikaku-kousou/opendata/dourokouji-map.html) offers monthly files with changing names and some citywide entries. |
+| Singapore and South Korea | [LTA DataMall](https://datamall.lta.gov.sg/content/dam/datamall/datasets/LTA_DataMall_API_User_Guide.pdf) and [Korea data portal](https://www.data.go.kr/en/data/15076874/openapi.do) need registered access. |
+| India and Indonesia | [Mumbai excavation applications](https://trafficpolicemumbai.maharashtra.gov.in/en/service/excavation/) and [Indonesia public works GIS](https://sigi.pu.go.id/geoapi/) did not establish current restrictions. |
+| Israel and UAE | [Tel Aviv GIS](https://gisn.tel-aviv.gov.il/ArcGIS/rest/services/IView2/MapServer/852/query) returned HTTP 571. [Dubai incidents](https://services1.arcgis.com/wQnFk5ouCfPzTlPw/ArcGIS/rest/services/Dubai_Traffic_Incidents_WFL1/FeatureServer) covers general traffic incidents. |
+| South Africa | [Western Cape](https://gis.westerncape.gov.za/server4/rest/services/RoadClosures/Public_Road_Closures/FeatureServer) layers 0 and 2 returned flood damage closures. No explicit licence in [metadata](https://gis.westerncape.gov.za/portal/sharing/rest/content/items/c2293dc6857e4ec38c391adc537c334f?f=json). [SANRAL i-Traffic](https://www.i-traffic.co.za/developers/help) and [Live Roads](https://liveroads.co.za/public-api) need keys. |
+| Kenya, Nigeria and Morocco | [KeNHA notices](https://kenha.co.ke/public-notices/) and [Lagos transport notices](https://lagosstate.gov.ng/transport) are announcements. No current geolocated works list verified in [Morocco's transport catalogue](https://www.data.gov.ma/data/dataset/?tags=transport). |
+| Argentina and Uruguay | [Buenos Aires](https://datosabiertos-apis.buenosaires.gob.ar/BA_Root/Documentacion?schema_name=Transporte_3) has construction closures with times and polylines. GET /transito/v1/cortes returned 401. [Montevideo](https://geoweb.montevideo.gub.uy/geonetwork/srv/api/records/d731ea3f-e5b2-4649-8335-0a7fd471cfb3) metadata mixes free use with an internal use restriction. |
+| Colombia | [Estado de Vías](https://www.datos.gov.co/Transporte/Estado-de-V-as/7i66-rps2) lacks coordinates. [Manizales](https://www.datos.gov.co/resource/tbjp-ie7c.json) and [Barranquilla](https://www.datos.gov.co/resource/5pv9-nzrr.json) last updated in 2023. [Bogotá traffic plans](https://observatorio.movilidadbogota.gov.co/mapas/planes-de-manejo-de-transito) could not be verified and [intervened segments](https://datosabiertos.bogota.gov.co/dataset/consolidado-de-segmentos-intervenidos-ano-2026) are retrospective. |
+| Chile | [MOP emergencies](https://rest-sit.mop.gob.cl/arcgis/rest/services/VIALIDAD/Emergencias_Vialidad/MapServer) lack reliable end dates and works classification. [Restrictions](https://rest-sit.mop.gob.cl/arcgis/rest/services/VIALIDAD/Restricciones_Vialidad/MapServer) concerned border crossings. |
+| Brazil | [São Paulo ARTESP](https://ccm.artesp.sp.gov.br/rodovias/api/docs/) returned 403. [ObrasGov](https://api-publica.obrasgov.gestao.gov.br/) tracks projects. [Rio de Janeiro](https://www.1746.rio/hc/pt-br/articles/10872356906651-Informa%C3%A7%C3%B5es-sobre-desvios-e-interdi%C3%A7%C3%B5es-de-vias) directs readers to bulletins. |
+| Mexico | [Mexico City C5](https://datos.cdmx.gob.mx/dataset/incidentes-viales-c5) incident records and the [national maintenance programme](https://www.datos.gob.mx/dataset/programa_nacional_conservacion_carreteras) lack a verified active worksite signal. |
+
+### Municipal service checks
+
+The local catalogues and map services sometimes expose different layers. These are
+the most promising places to repeat the checks. No request goes to them at runtime.
+
+| Municipality | What was available on 13 December 2026 |
+| --- | --- |
+| São Paulo | [CONVIAS and CET](https://prefeitura.sp.gov.br/web/subprefeituras/w/convias/noticias/321292) describe utility road and pavement works with separate active and finished states. [GeoInfra metadata](https://metadados.geosampa.prefeitura.sp.gov.br/geonetwork/intranet/api/records/b8435bc0-8030-4f63-ba33-72b890a9f448) marks access unrestricted but specifies a licence for use without identifying its terms. The [documented](https://geoinfo-smdu.github.io/tutorial-geosampa-internet-2.0/) [GeoSampa WFS](https://wfs.geosampa.prefeitura.sp.gov.br/geoserver/geoportal/wfs?service=WFS&request=GetCapabilities&version=2.0.0) repeatedly timed out. |
+| Rio de Janeiro | [SIURB works register](https://pgeo3.rio.rj.gov.br/arcgis/rest/services/Hosted/Mapa_de_Obras_SMI_CGO_Siurb/FeatureServer/0) returned 149 projects, 52 contracts in progress. Start and end are years. [Street geometry](https://pgeo3.rio.rj.gov.br/arcgis/rest/services/Hosted/Mapa_de_Obras_CGO_Logradouro_Siurb/FeatureServer/0) lacks active status. Neither layer establishes current road impact or states a reuse licence. |
+| Belo Horizonte | [BHMap WFS](https://bhmap.pbh.gov.br/v2/api/geoserver/wfs?service=WFS&request=GetCapabilities&version=2.0.0) advertised 212 layers including carnival closures. No current construction restrictions identified there or in the [city catalogue](https://dados.pbh.gov.br/api/3/action/package_list). |
+| Montevideo | [Municipal catalogue](https://ckan.montevideo.gub.uy/api/3/action/package_list) and [WFS](https://geoserver.montevideo.gub.uy/geoserver/wfs?service=WFS&request=GetCapabilities&version=2.0.0) checked separately. The [public utility layer](https://geoweb.montevideo.gub.uy/geonetwork/geonetwork/api/records/062f6a5d-e8c2-4abb-891a-82e0cead499f) covers a rolling year of permits. A plain two-feature request exceeded 12 seconds. Filtering by FECHA_INICIO and FECHA_FIN returned no matching interval for 12:30 UTC across both planned layers and the emergency layer. Permits without an end date included January starts and no active status. |
+| Buenos Aires and Santiago | The [Argentine public works register](https://datos.gob.ar/ar/dataset/obras-mapa-inversiones-argentina/archivo/obras_1.1) tracks funding and physical progress. The [Chilean catalogue](https://datos.gob.cl/api/3/action/package_list) also lists works contracts. Neither establishes current street restrictions. |
+| Cape Town | [Roadworks notices](https://web1.capetown.gov.za/web1/newsandnotices/Home/Release/Roadworks) supply public announcements. [Transport GIS](https://citymaps.capetown.gov.za/agsext/rest/services/Theme_Based/Transport/MapServer) lists road classes and traffic infrastructure. [Wayleave regions](https://citymaps.capetown.gov.za/agsext/rest/services/Theme_Based/Wayleaves_Regions/MapServer) are service boundaries and carry an explicit permission requirement. |

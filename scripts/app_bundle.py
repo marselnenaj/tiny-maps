@@ -37,7 +37,6 @@ UPSTREAM = {
     "photon.komoot.io": "address search and the address at a point (Photon), only while api.nenaj.at cannot be reached; "
                         "never the Google import's lookups, which go to api.nenaj.at only",
     "gbfs.nextbike.net": "free WienMobil bikes (nextbike GBFS), only while api.nenaj.at cannot be reached",
-    "data.wien.gv.at": "roadworks (Stadt Wien open data), only while api.nenaj.at cannot be reached",
     "warnungen.zamg.at": "official weather warnings (GeoSphere Austria Warn API), only while api.nenaj.at cannot be reached",
     "maps.dwd.de": "official weather warnings in Germany (DWD, CC BY 4.0), only while api.nenaj.at cannot be reached",
     "api.met.no": "official weather warnings in Norway (MET Norway MetAlerts, CC BY 4.0), only while api.nenaj.at cannot be reached",
@@ -46,7 +45,6 @@ UPSTREAM = {
     "api.weather.gc.ca": "official weather warnings in Canada (Environment Canada, OGL Canada), only while api.nenaj.at cannot be reached",
     "gis.lfrz.gv.at": "river gauges (eHYD, Pegel Aktuell), only while api.nenaj.at cannot be reached",
     "openholidaysapi.org": "public holidays for the timetables (OpenHolidays API), only while api.nenaj.at cannot be reached",
-    "content.asfinag.at": "live motorway jams, closures and roadworks in Austria (ASFINAG DATEX II, CC BY 4.0), only while api.nenaj.at cannot be reached",
 }
 # tiny maps' own relays, which the page itself asks online (aircraft, live trains, charging status). They answer only
 # the website's pages (CORS, and a refusal for any other Origin), and a page on the app's own address is none: so in
@@ -66,9 +64,10 @@ NOT_ASKED = {"maps.nenaj.at", "world.nenaj.at", "cache.local", "static.cloudflar
              # answer)
              "nominatim.openstreetmap.org",
              # (prod.cuzimmartin.dev: queried only through api.nenaj.at / Worker so visitor IPs never leave our servers)
-             "prod.cuzimmartin.dev"}
-# The app's own name towards those services. Not "tiny-maps-app/...": data.wien.gv.at answers every user agent that
-# begins with "tiny" with an empty error 500 (seen on 2026-12-04), so the roadworks would never load in the apps.
+             "prod.cuzimmartin.dev",
+             # Roadworks and Austrian traffic stay on the servers too.
+             "data.wien.gv.at", "content.asfinag.at"}
+# The app's own name towards those services.
 USER_AGENT = "nenaj-maps-app/1.0 (+https://github.com/marselnenaj/tiny-maps)"
 # what each kind of file is served as (the apps must not guess: a module script served as anything but JavaScript
 # does not run)

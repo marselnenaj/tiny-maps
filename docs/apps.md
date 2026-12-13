@@ -149,8 +149,9 @@ the page gave up), cancel its request and never answer that task again.
 The services on the list, asked by `worker.js` on the phone only while `api.nenaj.at` cannot be reached (see the
 top): `www.wienerlinien.at` (departures, Öffi trips, live times, disruptions), `routing.openstreetmap.de` (car, bike
 and walking routes), `valhalla1.openstreetmap.de` (walking and wheelchair routes, speed limits), `photon.komoot.io`
-(address search, the address at a point), `gbfs.nextbike.net` (WienMobil bikes), `data.wien.gv.at` (roadworks),
-`warnungen.zamg.at`, `gis.lfrz.gv.at` and `openholidaysapi.org` (warnings, river gauges, holidays). Not
+(address search, the address at a point), `gbfs.nextbike.net` (WienMobil bikes),
+`warnungen.zamg.at`, `gis.lfrz.gv.at` and `openholidaysapi.org` (warnings, river gauges, holidays).
+[Roadworks](roadworks.md) and Austrian motorway traffic stay on the relay, including the route’s Vienna and ASFINAG data. Not
 `nominatim.openstreetmap.org`: named by `worker.js`, never asked from a phone (`NOT_ASKED`). A host `worker.js` names
 that is on neither list stops `scripts/app_bundle.py`, so the list grows only on purpose. Two native paths ask a
 service directly, while the page sleeps (the screen locked): riding along asks the Wiener Linien's monitor for the next

@@ -252,6 +252,8 @@ async function apiFetch(path) {
   const name = path.slice(5).split("?")[0], now = Date.now();
   // (an answer comes only when the server is done: a route with turns may take its time upstream)
   const relay = () => fetch(s.base + path, { signal: AbortSignal.timeout?.(/^(route|trip)$/.test(name) ? 12000 : 4000) });
+  // A slow region cannot turn the relay off for the next one. No device-side fallback.
+  if (name === "roadworks") return fetch(s.base + path, { signal: AbortSignal.timeout?.(15000) }).catch(() => new Response(null, { status: 503 }));
   // (the apps: the Google import's lookups go to the relay or nowhere; without it the import waits and tries again)
   if (s.app && /[?&]bulk=1(&|$)/.test(path)) return relay().catch(() => new Response(null, { status: 503 }));
   if (now >= s.down && !(s.off[name] > now)) {
@@ -290,7 +292,7 @@ async function api(path, ttl = 120000, quiet = false) {
   // (only what you asked for says so; what the map fetches by itself in the background stays quiet)
   if ((r.status === 429 || r.status === 503) && await isDayLimit(r)) reachDayLimit();
   else if ((r.status === 429 || r.status === 503) && !quiet) busy();
-  if (r.ok) { apiMemo.set(path, { t: Date.now(), r: r.clone() }); if (apiMemo.size > 80) apiMemo.delete(apiMemo.keys().next().value); }
+  if (r.ok && ttl > 0) { apiMemo.set(path, { t: Date.now(), r: r.clone() }); if (apiMemo.size > 80) apiMemo.delete(apiMemo.keys().next().value); }
   // (an answer comes through again: whatever the refusal was, it is over, and the map asks by itself again)
   if (r.ok && dayLimited() && path.startsWith("/api/")) { clearTimeout(dayLimit.timer); dayLimit.until = 0; dayLimit.note?.remove(); dayLimit.note = null; }
   return r;
@@ -1270,6 +1272,7 @@ map.on("load", async () => {
   }
   buildLegend();
   setupRadarBlips();
+  refreshRoads();
   applyFilters();
   setBuildings();
   updateWhere();
@@ -1499,6 +1502,14 @@ map.on("mousemove", (e) => {
     if (fav) {
       setHover(null); map.getCanvas().style.cursor = "pointer";
       tip.replaceChildren(document.createTextNode(fav.properties.name), Object.assign(document.createElement("small"), { textContent: tr(fav.properties.kind === "star" ? "Favorit" : "Gespeichert") }));
+      tip.style.left = point.x + "px"; tip.style.top = point.y + "px"; tip.hidden = false;
+      return;
+    }
+    const work = roadLayer?.hit(point)?.[0];
+    if (work) {
+      setHover(null); map.getCanvas().style.cursor = "pointer";
+      if (cardPlace?.works?.some(r => r.at[0] === work.at[0] && r.at[1] === work.at[1])) { tip.hidden = true; return; }
+      tip.replaceChildren(document.createTextNode(work.road || tr("Baustelle")), Object.assign(document.createElement("small"), { textContent: tr("Baustelle") }));
       tip.style.left = point.x + "px"; tip.style.top = point.y + "px"; tip.hidden = false;
       return;
     }
@@ -2235,6 +2246,8 @@ map.on("click", (e) => {
   // a saved place's heart sits over the blips, so it comes first
   const fav = favAt(e.point);
   if (fav) { const x = savedList().filter((y) => samePlace(y.pos, fav.geometry.coordinates)).sort((a, b) => (a.kind === "star") - (b.kind === "star"))[0]; if (x) { openFav(x); cardTapCam(); return; } }
+  const works = roadLayer?.hit(e.point, lastPointer === "touch");
+  if (works) { openWorks(works); return; }
   // a landmark's model (the Parlament, the Rathaus...): its card, unless a blip was tapped
   if (!f && landmarks?.hit(e.point)) { cardTapCam(); return; }
   // a river gauge's dot (site/live-at.mjs): its sheet, unless a blip was tapped
@@ -2714,7 +2727,7 @@ function shareKind() {
   const kind = $("card").hidden ? "" : $("card").dataset.kind;
   if (kind === "fahrzeug" && shownVehicle) return "vehicle";
   // (an aircraft's card: its place is gone by the time a link is opened, so the view instead)
-  if (kind === "flugzeug") return "view";
+  if (kind === "flugzeug" || kind === "roadworks") return "view";
   if (kind && cardPlace) return "place";
   if (waypoint) return "route";
   return "view";
@@ -3268,6 +3281,8 @@ function plainCardHead() {
   // (an aircraft's day open: another card in its place takes its lines off the map, see showDay)
   if ($("card").dataset.kind === "tagesverlauf") dayClear();
   $("card").querySelector(".station-photo")?.remove();
+  $("card").querySelector(".roadworks")?.remove();
+  $("cardRoute").hidden = false;
   $("card").querySelector(".card-badge")?.remove(); $("cardIcon").hidden = false; $("cardStatus").className = "card-status";
   $("card").classList.remove("is-livery"); $("card").style.removeProperty("--livery"); $("card").style.removeProperty("--livery-ink");
   // (riding along belongs to a vehicle's card only: a place opened from it ends the ride and has no such button)
@@ -4530,6 +4545,40 @@ function rastAlongLine(line) {
 }
 const inAustriaPt = (p) => p && p[0] > 9.4 && p[0] < 17.3 && p[1] > 46.3 && p[1] < 49.1;
 const ASFINAG_LABEL = { unfall: "Unfall", stau: "Stau", sperre: "Sperre", baustelle: "Baustelle", wetter: "Verkehr", info: "Verkehr" };
+// Current roadworks, also on the world map. Like events, the symbols and card load only up close.
+let roadModule, roadLayer, loadingRoads = false, roadTimer;
+const roadsOn = () => localStorage.getItem("tv-roadworks") !== "off";
+const roadsHere = () => !document.hidden && !nav.on && !flying && roadsOn() && map.getZoom() >= 12;
+async function refreshRoads() {
+  if (roadLayer) return roadLayer.refresh();
+  if (loadingRoads || !roadsHere() || !map.getLayer("pois-hover")) return;
+  loadingRoads = true;
+  try {
+    roadModule = await import(`./roadworks.mjs?v=${V}`);
+    roadLayer = await roadModule.setup({ map, enabled: roadsHere, liveJson, close: closeCard, selected: () => cardPlace?.works });
+    roadLayer.refresh();
+  } catch {} finally { loadingRoads = false; }
+}
+map.on("moveend", () => { clearTimeout(roadTimer); roadTimer = setTimeout(refreshRoads, 220); });
+document.addEventListener("visibilitychange", refreshRoads);
+function openWorks(rows) {
+  liveAt.m?.closeSheet();
+  plainCardHead();
+  const card = $("card"), work = rows[0], pos = work.at.slice();
+  card.dataset.kind = "roadworks";
+  map.doubleClickZoom.disable();
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardSrc", "cardDeps", "cardAir", "cardRoute", "cardShare"]) $(id).hidden = true;
+  clearInterval(depTimer); clearInterval(airTimer);
+  const name = roadModule.showCard(rows, { $, tr, locale: LOCALE });
+  cardPlace = { pos, name, works: rows };
+  selMark({ geometry: { type: "Point", coordinates: pos }, properties: { k: "roadworks" } });
+  card.hidden = false;
+  renderSave();
+  placeCard();
+  card.querySelector(".card-body").scrollTop = 0;
+  document.body.classList.add("card-open");
+  cardTapCam();
+}
 function worksMarkerEl(title, alert, onClick) {
   const el = document.createElement("button");
   el.type = "button"; el.className = "works-mark" + (alert ? " is-alert" : ""); el.title = title;
@@ -4567,7 +4616,10 @@ async function refreshAsfinagMap() {
   for (const it of severe) {
     const msg = LANG !== "de" && it.en ? it.en : it.text;
     const label = tr(ASFINAG_LABEL[it.kind] || "Verkehr");
-    const el = worksMarkerEl(`${label}: ${it.where || it.road}`, true, () => flash(`${label} (${it.road || "ASFINAG"}): ${msg}`));
+    const el = worksMarkerEl(`${label}: ${it.where || it.road}`, true, () => {
+      const rows = it.work && roadLayer?.at(it.work.at);
+      if (rows) openWorks(rows); else flash(`${label} (${it.road || "ASFINAG"}): ${msg}`);
+    });
     asfinagMarks.push(new maplibregl.Marker({ element: el, subpixelPositioning: true }).setLngLat(it.at).addTo(map));
   }
   syncAsfinagCredit();
@@ -4612,14 +4664,20 @@ async function showRoadworks(line) {
   const tollHits = asfinagCache.maut.filter(([, lon, lat]) => nearHwy([lon, lat], 650));
 
   for (const w of wienHits) {
-    const el = worksMarkerEl(w.where, false, () => flash([w.what, w.where, w.text].filter(Boolean).join(": ")));
+    const el = worksMarkerEl(w.where, false, () => {
+      const rows = roadLayer?.at(w.at[Math.floor(w.at.length / 2)]);
+      if (rows) openWorks(rows); else flash([w.what, w.where, w.text].filter(Boolean).join(": "));
+    });
     worksMarks.push(new maplibregl.Marker({ element: el, subpixelPositioning: true }).setLngLat(w.at[Math.floor(w.at.length / 2)]).addTo(map));
   }
   for (const it of asfinagHits) {
     const alert = it.kind === "unfall" || it.kind === "stau" || it.kind === "sperre";
     const msg = LANG !== "de" && it.en ? it.en : it.text;
     const label = tr(ASFINAG_LABEL[it.kind] || "Verkehr");
-    const el = worksMarkerEl(`${label}: ${it.where || it.road}`, alert, () => flash(`${label} (${it.road || "ASFINAG"}): ${msg}`));
+    const el = worksMarkerEl(`${label}: ${it.where || it.road}`, alert, () => {
+      const rows = it.work && roadLayer?.at(it.work.at);
+      if (rows) openWorks(rows); else flash(`${label} (${it.road || "ASFINAG"}): ${msg}`);
+    });
     const mk = new maplibregl.Marker({ element: el, subpixelPositioning: true }).setLngLat(it.at).addTo(map);
     mk._asfinag = true;
     worksMarks.push(mk);
@@ -7768,6 +7826,7 @@ function stopFly(quiet = false, note = "") {
   // (where the aircraft is drawn now, before flying along lets go of it: the view afterwards is aimed at it)
   let pose = null; try { pose = air?.poseNow?.(f.hex, performance.now()) || null; } catch {}
   flying = null;
+  refreshRoads();
   f.ctlSize?.disconnect();
   f.over?.remove();
   f.hud?.remove(); f.ctl?.remove(); f.dep?.stop(); f.arr?.stop(); f.cabin?.close(); f.cockpit?.remove(); inCockpit(false);
@@ -10147,7 +10206,7 @@ function dimForTrip(on) {
   set("ubahn", "paint", "line-opacity", on ? 0.18 : UBAHN_OPACITY);
   for (const id of ["ubahn-bett", "ubahn-schwellen", "ubahn-schiene-1", "ubahn-schiene1"]) set(id, "layout", "visibility", on ? "none" : "visible");
   if (map.getLayer("bezirk-grenze")) map.setPaintProperty("bezirk-grenze", "line-opacity", on ? 0.08 : 0.32);
-  for (const id of [...POI_LAYERS, "pois-hover", "favs", "events", "events-l"]) if (map.getLayer(id)) map.setPaintProperty(id, "icon-opacity", on ? 0.28 : 1);
+  for (const id of [...POI_LAYERS, "pois-hover", "favs", "events", "events-l", "roadworks"]) if (map.getLayer(id)) map.setPaintProperty(id, "icon-opacity", on ? 0.28 : 1);
   if (map.getLayer("route")) map.setPaintProperty("route", "line-opacity", on ? 0 : 1);
   if (map.getLayer("route-fuss")) map.setPaintProperty("route-fuss", "icon-opacity", on ? 0 : 1);
 }
@@ -10412,7 +10471,7 @@ function savedMatches(q) {
 function renderSave() {
   const box = $("cardSave"), fav = $("cardFav");
   if ($("card").dataset.kind === "parkplatz") { fav.hidden = true; return; }
-  if (!cardPlace || $("card").dataset.kind === "fahrzeug" || $("card").dataset.kind === "flugzeug") { box.hidden = true; fav.hidden = true; return; }
+  if (!cardPlace || ["fahrzeug", "flugzeug", "roadworks"].includes($("card").dataset.kind)) { box.hidden = true; fav.hidden = true; return; }
   const l = savedList(), has = (kind) => l.some((x) => x.kind === kind && samePlace(x.pos, cardPlace.pos));
   const on = has("star");
   fav.hidden = false;
@@ -12721,6 +12780,7 @@ async function startNav() {
   Object.assign(glide, { pos: null, mode: null, s: 0, i: 0, off: [0, 0], zoom: null, pitch: null, camH: null, blend: 0, intro: null, from: map.getCenter().toArray(), cam: null, trimS: -1, gradP: -1 });
   voice.said.clear();
   document.body.classList.add("navigating");
+  roadLayer?.refresh();
   navTilt = true; setBuildings();
   // defer 3D building re-tesselation until after the smooth zoom-in lands so frame 1 stays 60 fps
   whenLanded(() => { if (nav.on) navLook(true); });
@@ -12766,6 +12826,7 @@ function navLook(on) {
 function stopNav(arrived = false, fromApp = false) {
   if (!nav.on) return;
   nav.on = false;
+  refreshRoads();
   // (what waited for the flight in to land is done now, or dropped where it belonged to the navigation)
   if (flightWork.length) afterFlight();
   // (what the voice was still to say, and the sentence it is saying, end with the navigation; at the destination the
@@ -14368,6 +14429,7 @@ function syncLayersPop() {
   const cur = lookChosen();
   for (const b of document.querySelectorAll("#lpLooks .lp-lk")) b.setAttribute("aria-pressed", String(b.dataset.look === cur));
   $("lpTerrain")?.setAttribute("aria-pressed", String(terrain3d || cur === "gelaende" || cur === "aufbau"));
+  $("lpRoadworks")?.setAttribute("aria-pressed", String(roadsOn()));
   $("lpTraffic")?.setAttribute("aria-pressed", String(trafficOn()));
   if ($("lpTraffic")) $("lpTraffic").hidden = WORLD;
   $("lpWarn")?.setAttribute("aria-pressed", String(warnOn()));
@@ -14398,6 +14460,12 @@ $("lpTerrain")?.addEventListener("click", () => {
   terrain3d = !terrain3d;
   try { localStorage.setItem("tv-3d-terrain", terrain3d ? "on" : "off"); } catch {}
   applyTerrain3d();
+  syncLayersPop();
+});
+$("lpRoadworks")?.addEventListener("click", () => {
+  try { localStorage.setItem("tv-roadworks", roadsOn() ? "off" : "on"); } catch {}
+  if (!roadsOn() && cardPlace?.works) closeCard();
+  refreshRoads();
   syncLayersPop();
 });
 $("lpTraffic")?.addEventListener("click", () => {
@@ -15059,6 +15127,7 @@ function sourcesNow() {
   try { language = new Intl.DisplayNames([LOCALE], { type: "language" }).of(LANG) || LANG; } catch {}
   return {
     world: WORLD, austria: !WORLD || overAt, city: WORLD ? FOCUS?.slug || null : CITY.slug, vehCity,
+    roadworks: roadLayer?.sources() || [],
     stationPhoto: !!$("card").querySelector(".station-photo")?.offsetHeight,
     mini: { on: !!LOOKS[look]?.photo, ...miniSrc },
     trains: !!trains && trainsOn() && z >= TRAINS_FAR, rail: trains?.sources || null,

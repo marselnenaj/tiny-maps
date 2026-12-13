@@ -165,6 +165,10 @@ function rows(ctx) {
   const out = [];
   for (const s of S.SOURCES) {
     out.push(s);
+    if (s.id === "asfinag") for (const f of ctx.roadworks || []) {
+      out.push({ id: "works-" + f.id, name: f.name, href: f.href, group: "routen", icon: "triangle-alert",
+        what: "Baustellen", lic: { name: f.license, href: f.licenseUrl }, credit: f.credit || null, when: ["always"] });
+    }
     if (s.id === "rail-set") out.push(...rail);
     if (s.id === "bluemarble") out.push(...nat);
   }

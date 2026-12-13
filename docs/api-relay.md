@@ -75,6 +75,7 @@ The state lives in the page (per tab) and is gone with a reload.
 | `/api/live`, `/api/live2`, `/api/fahrzeug`, `/api/departures` | 20 s | Wiener Linien real-time monitor (and the VOR departure board) |
 | `/api/trip`, `/api/stoerungen`, `/api/raeder` | 60 s | Wiener Linien routing, traffic info; nextbike GBFS |
 | `/api/baustellen` | 30 min | Stadt Wien WFS |
+| `/api/roadworks` | 1 h for the index, 3–60 min per region in the relay, at most 60 s in front | [Current roadworks](roadworks.md), relay only. `region` is a fixed feed ID |
 | `/api/warnungen` | 10 min | GeoSphere Austria's Warn API (docs/live-at.md) |
 | `/api/warnungen-welt` | 10 min | DWD, MET Norway, SMHI, NOAA/NWS, Environment Canada |
 | `/api/verkehr` | 3 min | ASFINAG DATEX II motorway traffic, closures, roadworks |
@@ -139,14 +140,14 @@ Results of 2026-12-07 (this PC, Deno 2.9.8):
 The relay needs no secret. On the VPS (vps-xxl, where the tunnel "maps-planes" serves air 8790, charge 8791 and
 rail 8792):
 
-1. User and files (from a checkout of this branch; `worker.js` and `relay/api.mjs` are all it needs):
+1. User and files from a checkout of this branch, including the regional parsers in `relay/works*.mjs`
 
    ```
    id api 2>/dev/null || sudo useradd --system --no-create-home --shell /usr/sbin/nologin api
    sudo install -d -m 755 /opt/api /opt/api/relay
    sudo install -m 755 /opt/air/deno /opt/api/deno
    sudo install -m 644 worker.js /opt/api/worker.js
-   sudo install -m 644 relay/api.mjs /opt/api/relay/api.mjs
+   sudo install -m 644 relay/api.mjs relay/works*.mjs /opt/api/relay/
    sudo install -m 644 relay/api-relay.service /etc/systemd/system/api-relay.service
    ```
 
@@ -209,6 +210,11 @@ rail 8792):
    panel they go to `api.nenaj.at`, and the Cloudflare dashboard's Worker requests drop. (Deploying before the
    relay is reachable does no harm: every tab then tries api.nenaj.at once, gets no answer, and uses the Worker for
    three minutes.)
+
+**Roadworks.** Install `relay/api.mjs`, `relay/works*.mjs` and the unit above on the VPS when the providers
+change. Run `sudo systemctl daemon-reload` and `sudo systemctl restart api-relay`. The unit lists the exact
+upstream hosts Deno may contact. Check `/api/roadworks` and a regional query before shipping the map.
+The deploy script only syncs `worker.js`. An older or unreachable relay leaves this layer empty.
 
 **Keep `worker.js` the same on both.** The relay runs the copy in `/opt/api/worker.js`: after a change to `worker.js`
 that touches `/api/`, copy it there too and `sudo systemctl restart api-relay` (a restart empties the cache unless

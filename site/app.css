@@ -447,6 +447,14 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
   .card.dragging .card-head { cursor: grabbing; }
 }
 .card-head img { width: 34px; height: 34px; flex: none; }
+.work + .work { border-top: 1px solid var(--hud-line); margin-top: 12px; }
+.work-time { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 9px 10px; background: rgb(255 179 69 / .1); border-left: 3px solid #ffab39; font: 700 15px/1.3 var(--font-ui); color: var(--fg); font-variant-numeric: tabular-nums; }
+.work-time :last-child { text-align: right; }
+.work-arrow { color: #ffb84d; }
+.work-source { margin: 12px 0 0; color: var(--dim); font: 500 13px/1.3 var(--font-ui); overflow-wrap: anywhere; }
+.work-source + .work-source { margin-top: 3px; }
+.work-source a { color: inherit; text-underline-offset: 2px; }
+.work-source a:hover { color: var(--fg); }
 .card-title { flex: 1 1 5.5em; min-width: 0; }
 /* a vehicle's card: the line's badge where a place has its icon, "towards" small over the destination */
 .card-head .card-badge { min-width: 46px; padding: 7px 8px; font-size: 22px; }
@@ -920,6 +928,7 @@ body.taking .trip { display: none !important; }
 .trip.peek .trip-tools, .trip.peek .trip-opts, .trip.peek .trip-along, .trip.peek .trip-vias { display: none; }
 /* Ebenen-Popover (Satellit, Gelaende, 3D-Berge, Live-Overlays) & Favoriten-Ordner */
 .layers-pop { position: absolute; right: calc(var(--edge-r) + 52px); top: calc(var(--top) + 46px); z-index: 8; width: 276px; padding: 12px; background: var(--hud-solid); border: 1px solid var(--hud-line); box-shadow: 0 14px 36px rgb(5 8 13 / .55); display: flex; flex-direction: column; gap: 10px; color: var(--fg); }
+.layers-pop { max-height: calc(100% - var(--top) - 62px); overflow-y: auto; overscroll-behavior: contain; }
 .layers-pop[hidden] { display: none; }
 .lp-head { display: flex; align-items: center; justify-content: space-between; font: 700 12px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
 .lp-all { border: 0; background: none; color: #FF85B8; font: 700 12px/1 var(--font-ui); letter-spacing: .07em; text-transform: uppercase; cursor: pointer; padding: 2px 0; }
@@ -935,7 +944,7 @@ body.taking .trip { display: none !important; }
 .lp-sw:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 12%, transparent); }
 .lp-sw[aria-pressed="true"] { border-color: #2ECC71; background: rgb(46 204 113 / .18); color: #8EF0B5; }
 @media (max-width: 640px) {
-  .layers-pop { left: 10px; right: 10px; top: auto; bottom: calc(var(--foot-b) + 28px); width: auto; }
+  .layers-pop { left: 10px; right: 10px; top: auto; bottom: calc(var(--foot-b) + 28px); width: auto; max-height: calc(100% - var(--foot-b) - 44px); }
 }
 .fav-folders { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 10px 6px; }
 .fav-fchip { padding: 3px 7px; border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent); background: color-mix(in srgb, var(--fg) 5%, transparent); color: var(--dim); font: 700 11px/1.1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
