@@ -23,6 +23,28 @@ body:is(.flying, .riding) .warn-pill { display: none; }
 /* the sheets: as the charger's own (charging.css), at the top middle; a sheet at the bottom on a phone */
 .at-sheet { position: absolute; left: 50%; transform: translateX(-50%); top: var(--top); z-index: 9; width: min(420px, calc(100% - 140px)); max-height: calc(100% - var(--top) - 24px); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px; background: var(--hud-opaque, rgb(9 15 26)); color: var(--fg); box-shadow: 0 12px 40px rgb(5 8 13 / .55); font-family: var(--font-ui); }
 .at-sheet[hidden] { display: none; }
+
+/* Natural hazards share the warnings' sheet. The original bulletin may be several paragraphs long. */
+#atHazardTitle { overflow-wrap: anywhere; }
+.hz-body { display: flex; flex-direction: column; gap: 12px; font: 500 16px/1.35 var(--font-ui); overflow-wrap: anywhere; }
+.hz-body svg { width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--sign); stroke: #0A121E; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.hz-detail { white-space: pre-line; }
+.hz-body button { border: 0; cursor: pointer; }
+.hz-body .at-links { align-items: center; }
+.hz-body .at-hide { margin: 0; }
+.hz-group { display: grid; gap: 6px; }
+.hz-body .hz-row { grid-template-columns: auto minmax(0, 1fr) auto; width: 100%; color: var(--fg); text-align: start; gap: 10px; }
+.hz-row:disabled { cursor: auto; }
+.hz-row:not(.hz-active) svg { background: var(--fg); }
+.hz-row .at-warn-text b { font-size: 17px; }
+.hz-count { font: 600 14px/1.15 var(--font-ui); max-width: 5.5em; color: var(--dim); text-align: end; }
+.hz-event, .hz-back { padding: 8px 12px; background: color-mix(in srgb, var(--fg) 5%, transparent); text-align: start; color: var(--fg); font: 500 16px/1.25 var(--font-ui); }
+.hz-event span { display: block; color: var(--dim); font-size: 14px; margin-top: 3px; }
+.hz-back { text-align: center; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+.hz-body :is(.hz-row:enabled, .hz-event, .hz-back):hover, .hz-row[aria-expanded="true"] { box-shadow: inset 3px 0 var(--route); }
+.hz-group .at-credit { padding-inline: 12px; }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .hz-body :is(.at-links, .at-credit) a { color: var(--fg); text-decoration: underline; }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .hz-row:not(.hz-active) svg { background: #D8D4C8; }
 .at-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .at-head > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .at-head h2 { margin: 0; font: 700 24px/1.05 var(--font-ui); letter-spacing: .03em; text-transform: uppercase; overflow-wrap: normal; hyphens: manual; }

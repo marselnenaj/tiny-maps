@@ -31,6 +31,7 @@
 //             "route"            a route is planned or a navigation runs
 //             "stationPhoto"     a station's card shows its picture
 //             "warn", "pegel"    GeoSphere's warnings, eHYD's gauges are drawn in the view (live-at.mjs, the footer's credits)
+//             "hazard:<id>"      a sign or area from that feed is drawn in the view (hazards.mjs)
 //             "feiertage"        the timetables know this year's public holidays (app.js svcBit)
 //             "lang:<code>"      the page's language (its voice)
 //             "voice"            spoken announcements exist for the page's language (i18n.js HAS_VOICE)
@@ -64,6 +65,9 @@ const ODBL = { name: "ODbL", href: "https://opendatacommons.org/licenses/odbl/" 
 const NLOD = { name: "NLOD 2.0", href: "https://data.norge.no/nlod/en/2.0" };
 const OGL3 = { name: "OGL v3.0", href: "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" };
 const PD = { name: "Gemeinfrei", href: "https://creativecommons.org/publicdomain/mark/1.0/" };
+const NWS = { name: "Gemeinfrei", href: "https://www.weather.gov/disclaimer" };
+const HK = { name: "DATA.GOV.HK", href: "https://data.gov.hk/en/terms-and-conditions" };
+const HKO = "© Government of the Hong Kong SAR · Hong Kong Observatory · DATA.GOV.HK";
 const APACHE = (file) => ({ name: "Apache-2.0", href: `/licenses/${file}` });
 const MIT = (file) => ({ name: "MIT", href: file.startsWith("http") ? file : `/licenses/${file}` });
 // (licence names that are words rather than names: translated like any other text)
@@ -129,9 +133,61 @@ export const SOURCES = [
   { id: "smhi-warn", group: "karte", name: "SMHI", icon: "triangle-alert", href: "https://www.smhi.se/",
     what: "Unwetterwarnungen in Schweden", lic: CC_BY, credit: "Datenquelle: SMHI, CC BY 4.0", when: ["warnWorld"] },
   { id: "nws-warn", group: "karte", name: "NOAA / National Weather Service", icon: "triangle-alert", href: "https://www.weather.gov/",
-    what: "Unwetterwarnungen in den USA", lic: "Public Domain (US Government)", credit: "NOAA / National Weather Service (Public Domain)", when: ["warnWorld"] },
+    what: "Unwetterwarnungen in den USA", lic: NWS, credit: "NOAA / National Weather Service (Public Domain)", when: ["warnWorld"] },
   { id: "eccc-warn", group: "karte", name: "Environment and Climate Change Canada", icon: "triangle-alert", href: "https://weather.gc.ca/",
-    what: "Unwetterwarnungen in Kanada", lic: "Open Government Licence – Canada", credit: "Environment and Climate Change Canada (OGL-CA)", when: ["warnWorld"] },
+    what: "Unwetterwarnungen in Kanada", lic: { name: "Open Government Licence – Canada", href: "https://open.canada.ca/en/open-government-licence-canada" },
+    credit: "Environment and Climate Change Canada (OGL-CA)", when: ["warnWorld"] },
+  // Natural hazards. The reports and their outlines can have different sources (docs/hazards.md).
+  { id: "usgs-quakes", group: "karte", name: "USGS · Earthquake Hazards Program", icon: "triangle-alert", href: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php",
+    what: "Erdbeben", lic: PD, credit: "Courtesy of the U.S. Geological Survey", when: ["hazard:earthquake"] },
+  { id: "usgs-volcanoes", group: "karte", name: "USGS · Volcano Hazards Program", icon: "triangle-alert", href: "https://volcanoes.usgs.gov/hans-public/",
+    what: "Vulkane", lic: PD, credit: "Courtesy of the U.S. Geological Survey", when: ["hazard:volcano"] },
+  { id: "geonet-volcanoes", group: "karte", name: "GeoNet", icon: "triangle-alert", href: "https://www.geonet.org.nz/volcano",
+    what: "Vulkane", lic: { name: "GeoNet Data Policy", href: "https://www.geonet.org.nz/policy" },
+    credit: "New Zealand GeoNet and its sponsors NHC, Earth Sciences NZ, LINZ, NEMA and MBIE", when: ["hazard:volcano-nz"] },
+  { id: "imo-volcanoes", group: "karte", name: "Icelandic Meteorological Office", icon: "triangle-alert",
+    href: "https://en.vedur.is/earthquakes-and-volcanism/volcanoes/aviation-color-code/", what: "Vulkane", lic: CC_BY,
+    credit: "Icelandic Meteorological Office · Aviation colour codes selected and mapped by tiny maps", when: ["hazard:volcano-is"] },
+  { id: "jma-volcanoes", group: "karte", name: "Japan Meteorological Agency", icon: "triangle-alert", href: "https://www.jma.go.jp/bosai/volcano/",
+    what: "Vulkane", lic: { name: "PDL 1.0", href: "https://www.jma.go.jp/jma/kishou/info/coment.html" },
+    credit: "気象庁 · JMA volcano status and locations selected and mapped by tiny maps", when: ["hazard:volcano-jp"] },
+  { id: "eonet-volcanoes", group: "karte", name: "NASA EONET", icon: "triangle-alert", href: "https://eonet.gsfc.nasa.gov/event-curation",
+    what: "Vulkane", lic: { name: "EONET Disclaimer", href: "https://eonet.gsfc.nasa.gov/what-is-eonet#disclaimer" },
+    credit: "NASA EONET · Smithsonian Global Volcanism Program", when: ["hazard:volcano-eonet"] },
+  { id: "awc-ash", group: "karte", name: "NOAA · Aviation Weather Center", icon: "triangle-alert", href: "https://aviationweather.gov/gfa/#sigmet",
+    what: "Vulkanasche", lic: { name: "NOAA / NWS", href: "https://www.weather.gov/disclaimer" },
+    credit: "SIGMET · NOAA / Aviation Weather Center", when: ["hazard:ash"] },
+  { id: "ntwc", group: "karte", name: "NOAA · National Tsunami Warning Center", icon: "triangle-alert", href: "https://www.tsunami.gov/",
+    what: "Tsunamis", lic: NWS, credit: "NOAA / National Tsunami Warning Center", when: ["hazard:tsunami"] },
+  { id: "ptwc", group: "karte", name: "NOAA · Pacific Tsunami Warning Center", icon: "triangle-alert", href: "https://www.tsunami.gov/",
+    what: "Tsunamis", lic: NWS, credit: "NOAA / Pacific Tsunami Warning Center and National Weather Service", when: ["hazard:tsunami-ptwc"] },
+  { id: "hko-tsunami", group: "karte", name: "Hong Kong Observatory", icon: "triangle-alert", href: "https://www.hko.gov.hk/en/gts/equake/wtsunami.htm",
+    what: "Tsunamis", lic: HK, credit: HKO, when: ["hazard:tsunami-hk"] },
+  { id: "usgs-slides", group: "karte", name: "USGS · ComCat", icon: "triangle-alert", href: "https://earthquake.usgs.gov/data/comcat/",
+    what: "Erdrutsche", lic: PD, credit: "Courtesy of the U.S. Geological Survey", when: ["hazard:landslide"] },
+  { id: "nve-slides", group: "karte", name: "NVE · Varsom", icon: "triangle-alert", href: "https://www.varsom.no/en/flood-and-landslide-warning-service/",
+    what: "Erdrutsche", lic: NLOD, credit: "Varsler fra Jordskredvarslingen i Norge og www.varsom.no", when: ["hazard:landslide-no"] },
+  { id: "nve-events", group: "karte", name: "NVE · Nasjonal skredhendelsesdatabase", icon: "triangle-alert", href: "https://gis3.nve.no/metadata/tema/Skredhendelse.html",
+    what: "Erdrutsche", lic: NLOD, credit: "Norges vassdrags- og energidirektorat (NVE)", when: ["hazard:landslide-nve"] },
+  { id: "hko-slides", group: "karte", name: "Hong Kong Observatory", icon: "triangle-alert", href: "https://www.hko.gov.hk/en/wservice/warning/landslip.htm",
+    what: "Erdrutsche", lic: HK, credit: HKO, when: ["hazard:landslide-hk"] },
+  { id: "nws-avalanche", group: "karte", name: "NOAA · National Weather Service", icon: "triangle-alert", href: "https://www.weather.gov/documentation/services-web-alerts",
+    what: "Lawinen", lic: NWS, credit: "NOAA / National Weather Service", when: ["hazard:avalanche"] },
+  { id: "nws-zones", group: "karte", name: "NWS · Public Forecast Zones", icon: "map", href: "https://www.weather.gov/gis/PublicZones",
+    what: "Naturgefahren", lic: NWS, credit: "NOAA / National Weather Service · Outlines simplified by tiny maps", when: ["hazard:tsunami-ptwc", "hazard:avalanche"] },
+  { id: "albina", group: "karte", name: "ALBINA · Lawinen.report", icon: "triangle-alert", href: "https://lawinen.report/",
+    what: "Lawinen", lic: CC_BY, credit: "Lawinenwarndienst des Landes Tirol · Lawinenwarndienst Kärnten, Amt der Kärntner Landesregierung · " +
+      "Lawinenwarndienst der Autonomen Provinz Bozen · Lawinenwarndienst der Autonomen Provinz Trient · Kartendarstellung von tiny maps",
+    when: ["hazard:avalanche-alps"] },
+  { id: "lwd-bayern", group: "karte", name: "Lawinenwarndienst Bayern", icon: "triangle-alert", href: "https://lawinenwarndienst.bayern.de/",
+    what: "Lawinen", lic: { name: "Nutzungsbedingungen", href: "https://lawinenwarndienst.bayern.de/presse/" },
+    credit: "Kartendarstellung und Aufbereitung von tiny maps", when: ["hazard:avalanche-by"] },
+  { id: "eaws-regions", group: "karte", name: "European Avalanche Warning Services (EAWS)", short: "EAWS", icon: "map", href: "https://regions.avalanches.org/",
+    what: "Lawinen", lic: CC0, credit: "EAWS · Mikroregionen", when: ["hazard:avalanche-alps", "hazard:avalanche-by"] },
+  { id: "slf", group: "karte", name: "WSL-Institut für Schnee- und Lawinenforschung SLF", short: "SLF", icon: "triangle-alert", href: "https://www.slf.ch/",
+    what: "Lawinen", lic: CC_BY, credit: "Auswahl und Kartendarstellung von tiny maps", when: ["hazard:avalanche-ch"] },
+  { id: "nve-avalanche", group: "karte", name: "NVE · Varsom", icon: "triangle-alert", href: "https://www.varsom.no/en/snow/avalanche-bulletins/",
+    what: "Lawinen", lic: NLOD, credit: "Varsler fra Snøskredvarslingen i Norge og www.varsom.no", when: ["hazard:avalanche-no"] },
   { id: "ehyd", group: "karte", name: "eHYD (BMLUK und Länder)", icon: "waves-horizontal", href: "https://ehyd.gv.at/",
     what: "Pegelstände an Österreichs Flüssen", lic: CC_BY, credit: "Datenquelle: ehyd.gv.at", when: ["pegel"], only: "austria" },
   { id: "radar", group: "routen", name: "OpenStreetMap", icon: "radar", href: "https://github.com/marselnenaj/tiny-maps/blob/main/scripts/fetch_speedcams.py",
@@ -571,6 +627,8 @@ export const EN = {
   "Unwetterwarnungen in Österreich": "Weather warnings in Austria", "Unwetterwarnungen in Deutschland": "Weather warnings in Germany",
   "Unwetterwarnungen in Norwegen": "Weather warnings in Norway", "Unwetterwarnungen in Schweden": "Weather warnings in Sweden",
   "Unwetterwarnungen in den USA": "Weather warnings in the United States", "Unwetterwarnungen in Kanada": "Weather warnings in Canada",
+  "Naturgefahren": "Natural hazards", "Erdbeben": "Earthquakes", "Vulkane": "Volcanoes", "Vulkanasche": "Volcanic ash",
+  "Tsunamis": "Tsunamis", "Erdrutsche": "Landslides", "Lawinen": "Avalanches",
   "Pegelstände an Österreichs Flüssen": "River levels in Austria",
   "Feiertage für die Fahrpläne": "Public holidays for the timetables",
   "Abfahrten, Störungen und Öffi-Routen in Wien": "Departures, disruptions and transit routes in Vienna", "Freie Leihräder in Wien": "Free bikes in Vienna",
@@ -601,12 +659,13 @@ export const EN = {
 };
 
 // Does a source belong to "what you see now"? ctx: { world, austria, city, vehCity, mini: { on, at, wien, s2, bm, dem,
-// nat: [] }, trains, air, charge, radar, bkm, route, lang, voice, asr }
+// nat: [] }, trains, air, charge, radar, bkm, route, lang, voice, asr, hazards: [] }
 export function relevant(s, ctx) {
   return s.when.some((w) => {
     if (w === "always") return true;
     if (w === "world" || w === "austria" || w === "trains" || w === "air" || w === "charge" || w === "radar" || w === "bkm" || w === "route" || w === "voice" || w === "asr"
       || w === "warn" || w === "pegel" || w === "feiertage" || w === "events" || w === "eventsorg" || w === "stationPhoto") return !!ctx[w];
+    if (w.startsWith("hazard:")) return !!ctx.hazards?.includes(w.slice(7));
     if (w.startsWith("city:")) return ctx.city === w.slice(5) || ctx.vehCity === w.slice(5);
     if (w.startsWith("lang:")) return ctx.lang === w.slice(5);
     if (w === "mini") return !!ctx.mini?.on;

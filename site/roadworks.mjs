@@ -113,7 +113,7 @@ export function showCard(rows, { $, tr, locale }) {
   $("cardKind").hidden = false;
   $("cardKind").textContent = [title === first.road ? tr("Baustelle") : first.feed.name, rows.length === 1 && period(first, locale, tr).duration].filter(Boolean).join(" · ");
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text || "" });
-  const link = (href, text) => Object.assign(el("a", "", text), { href, target: "_blank", rel: "noopener noreferrer" });
+  const link = (href, text) => /^https:\/\//.test(href || "") ? Object.assign(el("a", "", text), { href, target: "_blank", rel: "noopener noreferrer" }) : el("span", "", text);
   const body = el("div", "roadworks");
   for (const item of rows) {
     const { feed, road, detail, updated } = item, { from, to } = period(item, locale, tr);

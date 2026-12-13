@@ -131,7 +131,7 @@ function bodenOn() {
 }
 // (asked before the looks' list below is made: by the setting's own word)
 function bodenApply() { if (bodenOn()) boden?.apply(); }
-const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-voice-pick", "tv-voice-rate", "tv-chime", "tv-veh", "tv-rentals", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge", "tv-nav-ok", "tv-events"];
+const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-voice-pick", "tv-voice-rate", "tv-chime", "tv-veh", "tv-rentals", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge", "tv-nav-ok", "tv-events", "tv-hazards"];
 // (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
 // site/move.js, only keeps the address apart from the one browsers may still redirect, and goes at once)
 const MOVED_IN = (() => {
@@ -248,6 +248,8 @@ async function apiFetch(path) {
   const API_ONLINE = "https://api.nenaj.at";
   const s = apiFetch.s || (apiFetch.s = { base: document.documentElement.dataset.api ?? (/(^|\.)nenaj\.at$/.test(location.hostname) ? API_ONLINE : ""),
     app: PHONE_APP, down: 0, off: {} });
+  // A slow bulletin should affect only that feed. There is no on-device fallback.
+  if (path.startsWith("/api/hazards?")) return fetch(s.base + path, { signal: AbortSignal.timeout?.(15000) });
   if (!s.base || !path.startsWith("/api/")) return fetch(path);
   const name = path.slice(5).split("?")[0], now = Date.now();
   // (an answer comes only when the server is done: a route with turns may take its time upstream)
@@ -1486,6 +1488,13 @@ map.on("mousemove", (e) => {
     hoverRaf = 0;
     const point = hoverAt;
     clearTimeout(tipTimer);
+    const hazard = !nav.on && !flying && !pickingVia && !pickingPark && !pickingStart && hazards.m?.hover(point);
+    if (hazard) {
+      cmHover(null); setHover(null); map.getCanvas().style.cursor = "pointer";
+      tip.replaceChildren(document.createTextNode(hazard.title), Object.assign(document.createElement("small"), { textContent: hazard.text }));
+      tip.style.left = point.x + "px"; tip.style.top = point.y + "px"; tip.hidden = false;
+      return;
+    }
     // a city's marker (far out, drawn over the rest): its tag lights up, a click flies in
     const town = cityTagAt(point);
     cmHover(town);
@@ -2217,6 +2226,7 @@ map.on("click", (e) => {
   if (!$("ctx").hidden) return;
   // (an aircraft's day open: a tap on one of its flights comes first, over the towns it passes, see dayHit)
   if (dayHit(e.point)) return;
+  if (!pickingVia && !pickingPark && !pickingStart && hazards.m?.hit(e.point, lastPointer === "touch")) { clearHover(); return; }
   const town = cityTagAt(e.point);
   if (town) {
     // (an aircraft drawn over the marker is on top, so it comes first)
@@ -2254,6 +2264,7 @@ map.on("click", (e) => {
   if (!f && liveAt.m?.hit(e.point, lastPointer === "touch")) return;
   if (f) { if (CATS[f.properties.c]?.key !== "polizei") poke(f); openCard(f); cardTapCam(); }
   else if (!$("card").hidden) closeCard();
+  else if (map.getZoom() < 11 && hazards.m?.area(e.point)) return;
   else if (nearCity(e.point)) cmGo(nearCity(e.point)); // a click just beside a city pin means the city
   // a tap with the finger on a free spot sets the destination there (a new tap moves it): on a phone there is no
   // right-click, and a long press is not what anyone tries first. A mouse click is for looking around, as before: a
@@ -4896,6 +4907,18 @@ function liveAt() {
     return m;
   }).catch((e) => { liveAt.p = null; console.warn("live-at", e); return null; }));
 }
+// Observations and regional alerts (docs/hazards.md). The map decides locally
+// which feeds are in reach. No coordinates go with a request.
+function hazardsOn() { try { return localStorage.getItem("tv-hazards") !== "off"; } catch { return true; } }
+function hazards() {
+  return (hazards.p ??= Promise.all([import(`./hazards.mjs?v=${V}`), liveAt()]).then(([m, sheet]) => {
+    if (!sheet) throw new Error("sheet unavailable");
+    m.setup({ map, sheet, tr, locale: LOCALE, nowMs, liveJson, on: hazardsOn, still: () => reduceMotion,
+      credit: $("hazardCredits") });
+    return hazards.m = m;
+  }).catch((e) => { hazards.p = null; console.warn("hazards", e); return null; }));
+}
+map.once("idle", () => { if (hazardsOn()) hazards(); });
 const EU_WARN_BOX = [[4.5, 47.0], [32.0, 72.0]];
 const NA_WARN_BOX = [[-170.0, 18.0], [-52.0, 72.0]];
 const boundsHit = (b, box) => !(b.getEast() < box[0][0] || b.getWest() > box[1][0] || b.getNorth() < box[0][1] || b.getSouth() > box[1][1]);
@@ -7615,6 +7638,7 @@ function startFly(hex, { info = null, view = "chase" } = {}) {
   flying = { hex, view, info, label: a.label, colour: a.colour, bear: null, lookB: 0, lookP: 0, t: performance.now(), lostAt: 0, cam: null, raf: 0,
     pad: map.getPadding(), route: airRouteOn(), infoAt: 0, clamp: map.getCenterClampedToGround?.() ?? true };
   document.body.classList.add("flying");
+  roadLayer?.refresh();
   // (the cabin's sound starts only inside a tap on iPhones, and its own AudioContext comes a moment later, after the
   // tap that started the flight: the audio opened now, as playback (also with the ring switch on silent), and the
   // cabin woken by the next touch if it still sleeps)
@@ -13805,6 +13829,13 @@ async function previewVoice(id, btn) {
   $("rowWhatsNew").addEventListener("click", (e) => { const b = e.currentTarget; neu().then((m) => m?.openAll(b)); });
   // Austria's warnings and river levels (site/live-at.mjs): on by default, a switch each
   $("setWarn").checked = warnOn();
+  $("setHazards").checked = hazardsOn();
+  $("setHazards").addEventListener("change", (e) => {
+    try { localStorage.setItem("tv-hazards", e.target.checked ? "on" : "off"); } catch {}
+    syncLayersPop();
+    if (hazards.m) hazards.m.update();
+    else if (hazardsOn()) hazards();
+  });
   $("setPegel").checked = gaugeOn();
   for (const [id, key] of [["setWarn", "tv-warn"], ["setPegel", "tv-pegel"]]) $(id).addEventListener("change", (e) => {
     try { localStorage.setItem(key, e.target.checked ? "on" : "off"); } catch {}
@@ -14433,6 +14464,7 @@ function syncLayersPop() {
   $("lpTraffic")?.setAttribute("aria-pressed", String(trafficOn()));
   if ($("lpTraffic")) $("lpTraffic").hidden = WORLD;
   $("lpWarn")?.setAttribute("aria-pressed", String(warnOn()));
+  $("lpHazards")?.setAttribute("aria-pressed", String(hazardsOn()));
   $("lpVeh")?.setAttribute("aria-pressed", String(!!$("setVehicles")?.checked));
   $("lpRentals")?.setAttribute("aria-pressed", String(rentalsOn()));
   $("lpAir")?.setAttribute("aria-pressed", String(!!$("setAir")?.checked));
@@ -14474,6 +14506,11 @@ $("lpTraffic")?.addEventListener("click", () => {
   syncLayersPop();
 });
 $("lpWarn")?.addEventListener("click", () => { $("setWarn")?.click(); syncLayersPop(); });
+$("lpHazards")?.addEventListener("click", () => $("setHazards")?.click());
+$("lpHazardList")?.addEventListener("click", () => {
+  toggleLayersPop(false);
+  hazards().then(m => m?.overview());
+});
 $("lpVeh")?.addEventListener("click", () => { $("setVehicles")?.click(); syncLayersPop(); });
 $("lpRentals")?.addEventListener("click", () => {
   try { localStorage.setItem("tv-rentals", rentalsOn() ? "off" : "on"); } catch {}
@@ -15128,6 +15165,7 @@ function sourcesNow() {
   return {
     world: WORLD, austria: !WORLD || overAt, city: WORLD ? FOCUS?.slug || null : CITY.slug, vehCity,
     roadworks: roadLayer?.sources() || [],
+    hazards: hazards.m?.sources(),
     stationPhoto: !!$("card").querySelector(".station-photo")?.offsetHeight,
     mini: { on: !!LOOKS[look]?.photo, ...miniSrc },
     trains: !!trains && trainsOn() && z >= TRAINS_FAR, rail: trains?.sources || null,

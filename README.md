@@ -47,6 +47,10 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   motorway jams, closures and roadworks in Austria; eHYD's river gauges as dots in their class (raised water and flood
   stages from far out), each with its level, trend and the Land's own page. All switches live in the settings
   (see [docs/live-at.md](docs/live-at.md), also why fuel prices are not on the map).
+- **Natural hazards.** Tap a sign for a recent earthquake, a landslide or a volcano's status. Shaded areas show
+  regional forecasts and warnings, including avalanche danger in the Alps and Norway, and observed volcanic ash
+  for aviation. Layers → Natural hazards lists all reports, including tsunami warnings. [Coverage and update
+  intervals](docs/hazards.md) vary by region. Always check the local authorities' latest advice.
 - **Events.** Christmas markets, the Silvesterpfad's stages, the flea market and a short list of big dates (the
   Eistraum, the Opernball, the Vienna City Marathon, festivals in Salzburg and Bregenz) as gold diamonds, only while
   they are on or about to begin, with a small label ("bis 21:00", "ab 19:30"). A tap shows today's hours, the dates,
@@ -366,6 +370,8 @@ the ones behind the current view first (the list is [`site/sources.mjs`](site/so
 - Weather warnings: Datenquelle: GeoSphere Austria - [https://data.hub.geosphere.at](https://data.hub.geosphere.at),
   CC BY 4.0. River levels: Datenquelle: [ehyd.gv.at](https://ehyd.gv.at) (BMLUK and the Länder), CC BY 4.0. Public
   holidays for the timetables: [OpenHolidays API](https://www.openholidaysapi.org/), ODbL.
+- Natural hazards from USGS, NOAA, NASA EONET, GeoNet, the Icelandic Meteorological Office, JMA, the Hong Kong
+  Observatory, NVE and the Alpine warning services. [Data, credits and terms for each feed](docs/hazards.md).
 - Events: the Christmas and New Year's Eve markets ("Weihnachtsmärkte und Silvesterstände Standorte Wien") and the
   Silvesterpfad's stages, in `site/data/events.json`: Datenquelle: Stadt Wien – data.wien.gv.at, CC BY 4.0. The other
   dates are facts from each organiser's own page, kept by hand in [`data/events.json`](data/events.json) with the page

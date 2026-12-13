@@ -128,6 +128,8 @@
       <button type="button" class="lp-sw" id="lpVeh" aria-pressed="true">Live-Öffis</button>
       <button type="button" class="lp-sw" id="lpRentals" aria-pressed="false">Leihräder</button>
       <button type="button" class="lp-sw" id="lpAir" aria-pressed="false">Flugzeuge</button>
+      <button type="button" class="lp-sw" id="lpHazards" aria-pressed="true">Naturgefahren</button>
+      <button type="button" class="lp-all" id="lpHazardList" aria-haspopup="dialog">Meldungen ansehen</button>
     </div>
   </div>
 
@@ -222,6 +224,8 @@
         <p class="set-note" id="noteRadar">Fixe Standorte aus OpenStreetMap, ohne Gewähr und ohne Ton.</p>
         <label class="set-row" id="rowWarn"><span>Unwetterwarnungen</span><input type="checkbox" id="setWarn" class="switch" aria-describedby="noteWarn"></label>
         <p class="set-note" id="noteWarn">Offizielle Warnungen von GeoSphere Austria, DWD, MET Norway, SMHI, NOAA/NWS und Environment Canada, auch als Hinweis auf deiner Route.</p>
+        <label class="set-row" id="rowHazards"><span>Naturgefahren</span><input type="checkbox" id="setHazards" class="switch" aria-describedby="noteHazards"></label>
+        <p class="set-note" id="noteHazards">Erdbeben und Erdrutsche sowie regionale Warnungen vor Tsunamis, Vulkanen, Lawinen und Erdrutschen.</p>
         <label class="set-row" id="rowPegel"><span>Pegelstände</span><input type="checkbox" id="setPegel" class="switch" aria-describedby="notePegel"></label>
         <p class="set-note" id="notePegel">Messstellen an Flüssen von eHYD. Erhöhte Wasserstände von weit draußen, die übrigen aus der Nähe.</p>
         <!-- the events' layer (site/events.mjs, docs/events.md) -->
@@ -477,6 +481,7 @@
     <a id="miniCreditBM" href="https://earthobservatory.nasa.gov/features/BlueMarble" target="_blank" rel="noopener" hidden>NASA Blue Marble</a>
     <a id="warnCredit" href="https://data.hub.geosphere.at" target="_blank" rel="noopener" hidden>Datenquelle: GeoSphere Austria</a>
     <a id="warnWorldCredit" href="https://www.dwd.de/" target="_blank" rel="noopener" hidden></a>
+    <span id="hazardCredits"></span>
     <a id="pegelCredit" href="https://ehyd.gv.at" target="_blank" rel="noopener" hidden>Datenquelle: ehyd.gv.at</a>
     <a id="asfinagCredit" href="https://www.asfinag.at/" target="_blank" rel="noopener" hidden>Datenquelle: ASFINAG</a>
     <a id="miniCreditDem" href="https://mapterhorn.com/attribution" target="_blank" rel="noopener" hidden>&copy;&#xFE0E; Mapterhorn</a>

@@ -15,8 +15,8 @@ ask it first:
 ```
 
 - `relay/api.mjs` (Deno) imports `worker.js` unchanged and gives it what Cloudflare gives it: `caches.default`,
-  `ctx.waitUntil`, `env` (`LIVE_EVERY`, `LIVE_FRESH` and `API_GATE=relay`: `worker.js` has no keys or other bindings
-  for `/api/`; `wrangler.jsonc` has `ASSETS`, these two vars and `API_RELAY`, and no secrets), `request.cf.country` (from `CF-IPCountry`, not
+  `ctx.waitUntil`, `env` (`LIVE_EVERY`, `LIVE_FRESH`, `API_GATE=relay` and the relay's `HAZARDS` reader,
+  with no keys for `/api/`), `request.cf.country` (from `CF-IPCountry`, not
   used by `/api/`), and a request as from the map itself (`maps.localhost`: `worker.js`'s own origin checks pass. Not
   `world.localhost` for world.nenaj.at, which `worker.js` would scope to the world by its host: one address must be one
   answer whichever page asks, since Cloudflare's cache keeps one copy; the world's pages say `scope=world` themselves).
@@ -52,6 +52,10 @@ ask it first:
   (or `API_ONLINE=0`) asks the open services directly without a relay.
 - A page can name the server itself with `data-api` on `<html>` (an empty value: none, only `/api/`).
 
+[Natural hazards](#natural-hazards) go only to the configured API. The page allows 15 seconds per feed and
+skips the usual fallback. A Worker can pass the question to the relay but only the relay can read a feed.
+With `API=off` the layer has no data.
+
 The state lives in the page (per tab) and is gone with a reload.
 
 ## The relay (relay/api.mjs)
@@ -78,6 +82,7 @@ The state lives in the page (per tab) and is gone with a reload.
 | `/api/roadworks` | 1 h for the index, 3–60 min per region in the relay, at most 60 s in front | [Current roadworks](roadworks.md), relay only. `region` is a fixed feed ID |
 | `/api/warnungen` | 10 min | GeoSphere Austria's Warn API (docs/live-at.md) |
 | `/api/warnungen-welt` | 10 min | DWD, MET Norway, SMHI, NOAA/NWS, Environment Canada |
+| `/api/hazards?feed=…` | 2 min to 6 h on the relay, at most 60 s publicly | [19 natural hazard feeds](hazards.md), relay only |
 | `/api/verkehr` | 3 min | ASFINAG DATEX II motorway traffic, closures, roadworks |
 | `/api/pegel` | 15 min | eHYD Pegel Aktuell (gis.lfrz.gv.at) |
 | `/api/feiertage` | 1 day | OpenHolidays API (AT, HR only) |
@@ -103,10 +108,28 @@ pairs are held, and then every request walks them all. On the Worker each isolat
 all of them. At 4,000 visitors in a minute asking four interfaces each that costs about 7 ms a request (load test
 below), far beyond the expected traffic; if it ever matters, prune at most once a second there.
 
+### Natural hazards
+
+`relay/hazards.mjs` accepts a single [feed name](hazards.md#what-appears). Each reader builds its own HTTPS
+addresses and refuses redirects. All visitors share an answer per feed and any work already in progress.
+The relay allows 12 seconds including follow-up requests for bulletins and outlines. Each publisher host
+gets one request at a time, at least one second apart. Both Hong Kong feeds use the same summary.
+
+These are the hazard publishers in [the service unit](../relay/api-relay.service) (`--allow-net`).
+`api.weather.gov` also serves weather warnings.
+
+- Earthquakes, volcanoes and ash use `earthquake.usgs.gov`, `volcanoes.usgs.gov`, `api.geonet.org.nz`,
+  `api.vedur.is`, `www.jma.go.jp`, `eonet.gsfc.nasa.gov`, `aviationweather.gov`.
+- US alerts and their zones use `www.tsunami.gov`, `api.weather.gov`, `mapservices.weather.noaa.gov`.
+- Hong Kong and Norway use `data.weather.gov.hk`, `api01.nve.no`, `kart.nve.no`.
+- Alpine bulletins and boundaries use `avalanche.report`, `static.de-by.lawinen-warnung.eu`, `aws.slf.ch`,
+  `regions.avalanches.org`.
+
 ## Tests
 
 ```sh
 deno run -A scripts/test_api_relay.mjs [seconds]        # the relay against made-up services + load test
+node scripts/test_hazards.mjs                         # hazard readers, cache, network permissions (offline)
 deno run -A scripts/test_api_relay.mjs --compare <local server> <relay>   # against the real services, ~25 requests
 node scripts/test_api_failover.mjs <playwright-core index.mjs> <local server started with API=http://127.0.0.1:R> R
 ```
@@ -140,28 +163,30 @@ Results of 2026-12-07 (this PC, Deno 2.9.8):
 The relay needs no secret. On the VPS (vps-xxl, where the tunnel "maps-planes" serves air 8790, charge 8791 and
 rail 8792):
 
-1. User and files from a checkout of this branch, including the regional parsers in `relay/works*.mjs`
+1. User and files from a checkout of this branch, including the regional parsers in `relay/works*.mjs` and `relay/hazard*.mjs`
 
    ```
    id api 2>/dev/null || sudo useradd --system --no-create-home --shell /usr/sbin/nologin api
    sudo install -d -m 755 /opt/api /opt/api/relay
    sudo install -m 755 /opt/air/deno /opt/api/deno
    sudo install -m 644 worker.js /opt/api/worker.js
-   sudo install -m 644 relay/api.mjs relay/works*.mjs /opt/api/relay/
+   sudo install -m 644 relay/api.mjs relay/works*.mjs relay/hazard*.mjs /opt/api/relay/
    sudo install -m 644 relay/api-relay.service /etc/systemd/system/api-relay.service
    ```
 
    (Root owns the code, the `api` user only runs it. The unit: `User=api`, `127.0.0.1:8796`, Deno's `--allow-net`
-   only the seven services and its own port, `--allow-env` only its own variables, `--allow-read=/opt/api` and its
+   only the listed services and local ports, `--allow-env` only its own variables, `--allow-read=/opt/api` and its
    state and cache folders, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, no capabilities,
    `MemoryMax=400M`, `TasksMax=64`.)
 2. Start and check:
 
    ```
    sudo systemctl daemon-reload && sudo systemctl enable --now api-relay
+   # On an existing installation, also run sudo systemctl restart api-relay
    curl -s 127.0.0.1:8796/health                                                     # ok: true
    curl -s -o /dev/null -w '%{http_code}\n' 127.0.0.1:8796/api/stoerungen            # 403 (no Origin)
    curl -s -H 'Origin: https://maps.nenaj.at' 127.0.0.1:8796/api/stoerungen | head -c 200   # {"lines":[...
+   curl -s -H 'Origin: https://maps.nenaj.at' '127.0.0.1:8796/api/hazards?feed=earthquake' | head -c 200
    journalctl -u api-relay -n 20                                                     # "api relay on http://127.0.0.1:8796"
    systemd-analyze security api-relay | tail -1
    ```
@@ -329,6 +354,11 @@ Ersetzt den ersten Absatz unter **Routen, Suche und Abfahrten** (die Liste darun
 
 Neue Punkte in derselben Liste:
 
+> Naturgefahren. Die Karte fragt meinen Server (api.nenaj.at) nach einer Meldungsliste, etwa für Lawinen in
+> der Schweiz. Der Kartenausschnitt bleibt dabei auf deinem Gerät. Mein Server ruft die Daten bei den
+> Warndiensten für alle gemeinsam ab und hält die Meldungen je nach Quelle zwei Minuten bis sechs Stunden
+> vor, die zugehörigen Gebietsgrenzen und die Liste der Vulkane in Japan bis zu einem Tag.
+>
 > Flugzeuge: Mein Server (air.nenaj.at) holt die Flugzeugpositionen für alle gemeinsam bei adsb.fi (bei einem
 > Ausfall bei adsb.lol), höchstens alle zwei Sekunden, für die Gebiete, die gerade jemand ansieht; die Flugrouten
 > kommen aus offenen Daten. Von dir geht dabei nichts dorthin. Suchst du ein Flugzeug, das er gerade nicht kennt
@@ -395,6 +425,11 @@ Replaces the first paragraph under **Routes, search and departures** (the list b
 
 New items in the same list:
 
+> Natural hazards. The map asks my server (api.nenaj.at) for a feed, for example the avalanche bulletin for
+> Switzerland. The part of the map in view stays on your device for this request. My server asks the publishers
+> for everyone together and keeps reports for two minutes to six hours depending on the source, regional
+> boundaries and the list of volcanoes in Japan for up to a day.
+>
 > Aircraft: my server (air.nenaj.at) fetches the aircraft positions for everyone together from adsb.fi (adsb.lol when
 > it fails), at most every two seconds, for the areas someone is looking at; the flight routes come from open data.
 > Nothing about you goes there. When you search for an aircraft it does not know at the moment (by callsign or
@@ -418,3 +453,5 @@ the go-live mail, docs/charging.md) and the date line ("Stand ...").
 
 `scripts/deploy.sh` copies `worker.js` to `/opt/api/worker.js` on the VPS after every deploy when its hash differs, and
 restarts `api-relay` (over SSH to `API_HOST`, default `vps-xxl`). Without SSH it only warns. `API_SYNC=off` skips it.
+Install the relay modules and service file above separately when they change. For natural hazards, update the unit
+and reload systemd so Deno can reach the new hosts, then restart the relay.

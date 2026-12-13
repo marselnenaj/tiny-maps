@@ -26,7 +26,7 @@ function legacyTarget(slug, url) {
 // limiting rule). The open services behind them (Photon, Nominatim, FOSSGIS, Wiener Linien) ask for fair use. The
 // address search allows more, as it answers while someone types (cached answers count too; in Austria with a pause of
 // 150 ms after a key, answered by our own search, relay/geocoder).
-const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 90, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/verkehr": 20, "/api/roadworks": 80, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30, "/api/where": 10, "/api/warnungen": 20, "/api/warnungen-welt": 20, "/api/pegel": 20, "/api/feiertage": 10, "/api/gtfs": 60, "/api/geocode#bulk": 40, "/og": 30 };
+const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 90, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/verkehr": 20, "/api/roadworks": 80, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30, "/api/where": 10, "/api/warnungen": 20, "/api/warnungen-welt": 20, "/api/hazards": 80, "/api/pegel": 20, "/api/feiertage": 10, "/api/gtfs": 60, "/api/geocode#bulk": 40, "/og": 30 };
 // (a minute's count dropped once it is over: looked through at most every ten seconds, with the next request, and on
 // the API relay also every ten seconds by its own timer, through the hook on globalThis below; there the address here
 // is already its pseudonym, relay/api.mjs)
@@ -314,6 +314,9 @@ export default {
     if (url.pathname === "/api/fahrzeug") return vehicleAt(url, ctx);
     if (url.pathname === "/api/warnungen") return warnings(ctx);
     if (url.pathname === "/api/warnungen-welt") return worldWarnings(url, ctx);
+    // Only the relay has the readers. There is no request from a phone to a publisher.
+    if (url.pathname === "/api/hazards") return MODE === "relay" && env.HAZARDS ? env.HAZARDS(url)
+      : new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
     if (url.pathname === "/api/pegel") return gauges(ctx);
     if (url.pathname === "/api/feiertage") return holidays(url, ctx);
     if (url.pathname === "/api/gtfs") return gtfsGlobalProxy(url, ctx);
@@ -615,6 +618,7 @@ const RELAY_PARAMS = {
   "/api/live2": ["rbl"],
   "/api/warnungen": [],
   "/api/warnungen-welt": ["r"],
+  "/api/hazards": ["feed"],
   "/api/pegel": [],
   "/api/feiertage": ["land"],
   "/api/gtfs": ["e", "q", "lat", "lng", "latitude", "longitude", "radius", "query", "limit", "stationId", "bbox", "format", "from", "to", "departure", "arrival", "wheelchair", "tripId"],
@@ -636,7 +640,7 @@ async function viaRelay(url, env, ctx) {
   let r;
   try {
     r = await fetch(String(env.API_RELAY).replace(/\/+$/, "") + url.pathname + qs,
-      { headers: { Origin: "https://maps.nenaj.at" }, signal: AbortSignal.timeout(url.pathname === "/api/roadworks" ? 14000 : /^\/api\/(route|trip|warnungen-welt)$/.test(url.pathname) || (url.pathname === "/api/gtfs" && q.get("e") === "journeys") ? 12000 : 5000) });
+      { headers: { Origin: "https://maps.nenaj.at" }, signal: AbortSignal.timeout(url.pathname === "/api/roadworks" || url.pathname === "/api/hazards" ? 14000 : /^\/api\/(route|trip|warnungen-welt)$/.test(url.pathname) || (url.pathname === "/api/gtfs" && q.get("e") === "journeys") ? 12000 : 5000) });
   } catch { return down(); }
   if (r.headers.get("X-Api") !== "relay") { await r.body?.cancel(); return down(); }
   // (a relay that does not know this interface yet, an older relay/api.mjs before its update: this Worker answers it
@@ -1496,11 +1500,14 @@ function extractPolys(geom, eps = 0.008) {
 }
 function warnTypeOf(text) {
   const s = String(text || "");
+  // These also have dedicated feeds. Keep the bulletin's own name in weather
+  // and route notices, even when the natural hazards layer is switched off.
+  if (/avalanche|lawine|tsunami/i.test(s)) return 0;
   if (/thunder|gewitter|lightning|tornado|squall/i.test(s)) return 5;
   if (/glatt|glätte|black ice|freezing|slip|icy|\bice\b|frost/i.test(s)) return 4;
-  if (/snow|schnee|blizzard|avalanche|lawine|winter|sleet/i.test(s)) return 3;
+  if (/snow|schnee|blizzard|winter|sleet/i.test(s)) return 3;
   if (/wind|sturm|böe|gale|storm|hurricane|cyclone|typhoon/i.test(s)) return 1;
-  if (/rain|regen|flood|hochwasser|surge|coastal|tsunami|thaw|tauwetter/i.test(s)) return 2;
+  if (/rain|regen|flood|hochwasser|surge|coastal|thaw|tauwetter/i.test(s)) return 2;
   if (/heat|hitze|wildfire|fire|uv/i.test(s)) return 6;
   if (/cold|kälte|chill|arctic/i.test(s)) return 7;
   return 0;

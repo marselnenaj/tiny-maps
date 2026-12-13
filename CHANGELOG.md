@@ -39,6 +39,7 @@ Major visual upgrade across the Realistic look, all 3D aircraft and cockpits, an
 
 **Maps**
 - Zoom in and tap a traffic cone for current roadworks, their dates and the local authority’s notice. Where open data is available, the layer can be switched on and off under Layers.
+- Natural hazards. Tap a sign for recent earthquakes and landslides, volcano activity, observed ash, tsunami warnings or avalanche danger. Layers lists all reports with their times and sources, including those without a position.
 - Realistic look (`Realistisch`): expanded from 5 to 12 regionally weighted architectural styles (Gründerzeit, Art Nouveau, Baroque, red-brick/loft, Gemeindebau, post-war modernist, stone and timber, glass towers, alpine chalets, Mediterranean and low halls) with per-house variation in bay widths, storeys, shutters, striped awnings, shopfronts and night room lighting.
 - Realistic roofs: true 3D pitched, hipped, half-hipped, mansard and shed roofs alongside parapet flat roofs, complete with terracotta tile, slate, zinc, copper, chimneys, skylights and rooftop plant rooms, locked smoothly to 3D terrain elevation while zooming.
 

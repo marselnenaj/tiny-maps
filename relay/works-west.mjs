@@ -68,7 +68,8 @@ function shift(now, zone, from, to, weekdays = false) {
   for (const n of [-1, 0]) {
     if (weekdays && [0, 6].includes(new Date(date(n)).getUTCDay())) continue;
     const begin = date(n) + "T" + from, end = date(n + (from >= to ? 1 : 0)) + "T" + to;
-    if (localTime(begin, zone) <= now && now < localTime(end, zone)) return [begin, end];
+    const s = localTime(begin, zone), e = localTime(end, zone);
+    if (s != null && e != null && s <= now && now < e) return [begin, end];
   }
 }
 

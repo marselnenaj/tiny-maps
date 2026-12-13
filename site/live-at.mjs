@@ -5,7 +5,7 @@
 // - eHYD's river gauges: a dot per gauge in eHYD's classes, the raised and flood ones from far out, the rest close
 //   up; a tap opens its sheet (level or discharge, class and trend, the time read, the Land's own page).
 // Both come from our API (worker.js /api/warnungen and /api/pegel, one answer for every map, 10 and 15 minutes old at
-// most); the page never asks GeoSphere or eHYD itself. Loaded only when the view reaches Austria and a switch is on.
+// most); the page never asks GeoSphere or eHYD itself. The natural hazards layer reuses the same sheet.
 
 const COLOURS = { 1: "#F2C230", 2: "#F28A1E", 3: "#E5352B" };
 const TYPES = ["", "Sturm", "Regen", "Schnee", "Glatteis", "Gewitter", "Hitze", "Kälte"];
@@ -201,6 +201,16 @@ function link(text, href) {
   const a = el("a", "", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a;
 }
 export function closeSheet(kind) { if (sheet && (!kind || sheetFor === kind)) { sheet.hidden = true; sheetFor = null; } }
+
+// The same sheet, close gesture and back button for the hazards layer.
+export const hazardsOpen = () => sheetFor === "hazards" && !sheet?.hidden;
+export function showHazards(label, title, body, keep) {
+  if (!keep) C.cardOff?.();
+  const s = makeSheetEl("hazards", "atHazardTitle"), top = keep ? s.scrollTop : 0;
+  s.replaceChildren(head(label, title, "atHazardTitle"), body);
+  s.hidden = false;
+  s.scrollTop = top;
+}
 
 export function openWarn(p) {
   const list = warningsAt(p);
