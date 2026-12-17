@@ -159,7 +159,7 @@ curl -A "WhatsApp/2" "http://localhost:8787/s/wien?s=place&n=Stephansdom&p=16.37
 
 ## Rolling it out
 
-1. On the VPS (vps-xxl), beside the API relay: copy `relay/og.mjs` and `relay/og-assets/` to `/opt/api/relay/`, install
+1. On the VPS, beside the API relay: copy `relay/og.mjs` and `relay/og-assets/` to `/opt/api/relay/`, install
    `relay/og-relay.service` (`127.0.0.1:8799`, user `api`, cache in `/var/cache/og-relay`), `systemctl enable --now
    og-relay`, check `curl -s 127.0.0.1:8799/health`.
 2. The tunnel "maps-planes": an ingress rule before the API relay's, `hostname: api.nenaj.at`, `path: ^/og/`,

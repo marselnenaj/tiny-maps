@@ -4,9 +4,10 @@
   "description": "The real world as an open-world game map: real places, live departures and routes for Vienna, Austria and the globe.",
   "license": "MIT",
   "scripts": {
-    "deploy": "sh scripts/deploy.sh"
+    "deploy": "bash scripts/deploy.sh"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "2.13.0",
     "lucide-static": "1.88.0",
     "maplibre-gl": "6.21.0",
     "onnxruntime-web": "1.31.1",

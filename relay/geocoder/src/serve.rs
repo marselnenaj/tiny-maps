@@ -74,7 +74,7 @@ fn handle(sh: &Shared, target: &str) -> Answer {
             let bbox = get("bbox").map(|b| b.split(',').filter_map(|v| v.parse::<f64>().ok()).collect::<Vec<_>>()).filter(|v| v.len() == 4).map(|v| [v[0], v[1], v[2], v[3]]);
             if q.trim().is_empty() { st.bad.fetch_add(1, Relaxed); return answer(400, "application/json", r#"{"message":"missing q"}"#.into()); }
             let p = Params { q, lon: f("lon"), lat: f("lat"), limit: get("limit").and_then(|v| v.parse().ok()).unwrap_or(10).clamp(1, 50), en: get("lang") == Some("en"), bbox };
-            let l = sh.current.read().unwrap().clone();
+            let l = sh.current.read().unwrap_or_else(|e| e.into_inner()).clone();
             let t = Instant::now();
             let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { let hits = search::search(&l, &p); (hits.len(), search::photon_json(&l, &hits, p.en), search::abroad(&l, &p.q, &hits)) }));
             let us = t.elapsed().as_micros() as u64;
@@ -85,7 +85,7 @@ fn handle(sh: &Shared, target: &str) -> Answer {
                     if n == 0 { st.empty.fetch_add(1, Relaxed); }
                     st.micros.fetch_add(us, Relaxed);
                     st.buckets[BUCKETS.iter().position(|&x| us <= x).unwrap_or(BUCKETS.len())].fetch_add(1, Relaxed);
-                    { let mut r = st.recent.lock().unwrap(); if r.len() >= 1024 { r.remove(0); } r.push(us.min(u32::MAX as u64) as u32); }
+                    { let mut r = st.recent.lock().unwrap_or_else(|e| e.into_inner()); if r.len() >= 1024 { r.remove(0); } r.push(us.min(u32::MAX as u64) as u32); }
                     // (a place beyond the border: the relay asks komoot for this one, see search::abroad)
                     Answer { status: 200, ctype: "application/json; charset=utf-8", body, extra: format!("X-Geocoder-Micros: {us}\r\n{}", if ab { "X-Geocoder-Abroad: 1\r\n" } else { "" }) }
                 }
@@ -93,8 +93,8 @@ fn handle(sh: &Shared, target: &str) -> Answer {
             }
         }
         "/health" => {
-            let l = sh.current.read().unwrap().clone();
-            let mut r = st.recent.lock().unwrap().clone();
+            let l = sh.current.read().unwrap_or_else(|e| e.into_inner()).clone();
+            let mut r = st.recent.lock().unwrap_or_else(|e| e.into_inner()).clone();
             r.sort_unstable();
             let pct = |p: f64| if r.is_empty() { 0.0 } else { r[((r.len() as f64 * p) as usize).min(r.len() - 1)] as f64 / 1000.0 };
             let age = SystemTime::now().duration_since(l.loaded_at).map(|d| d.as_secs()).unwrap_or(0);
@@ -110,7 +110,7 @@ fn handle(sh: &Shared, target: &str) -> Answer {
             answer(200, "application/json", body.to_string())
         }
         "/metrics" => {
-            let l = sh.current.read().unwrap().clone();
+            let l = sh.current.read().unwrap_or_else(|e| e.into_inner()).clone();
             let mut m = String::new();
             let c = |m: &mut String, name: &str, help: &str, kind: &str, v: String| { m.push_str(&format!("# HELP {name} {help}\n# TYPE {name} {kind}\n{name} {v}\n")); };
             c(&mut m, "geocoder_requests_total", "Searches asked.", "counter", st.requests.load(Relaxed).to_string());
@@ -213,7 +213,7 @@ pub fn run(data: &str, listen: &str, _threads: usize) {
                 match crate::load(&path) {
                     Ok(l) => {
                         eprintln!("geocoder: switched to {} ({:.2} s)", l.source, t.elapsed().as_secs_f64());
-                        *sh.current.write().unwrap() = Arc::new(l);
+                        *sh.current.write().unwrap_or_else(|e| e.into_inner()) = Arc::new(l);
                         sh.stats.reloads.fetch_add(1, Relaxed);
                         loaded = k;
                         tried.clear();

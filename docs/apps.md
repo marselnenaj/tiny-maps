@@ -39,7 +39,7 @@ reference in the app bundle). `phone/app.json` names the build (`stamp`).
 
 Two data sets are not in git: Wien's detailed building model (`site/data/wien/bkm/`, about 55 MB,
 `scripts/fetch_bkm.py`) and every address in Austria (`site/data/at/a/`, about 57 MB, `scripts/addresses.py`).
-`--data <a site folder>` takes them from a checkout that has them (`--data ~/Work/tiny-vienna/site`). Without the
+`--data <a site folder>` takes them from a checkout that has them (`--data <checkout>/site`). Without the
 buildings the setting "Detaillierte Gebäude in Wien" is hidden in the apps; without the addresses an address at a
 point comes from `/api/reverse` in the app (Photon and Nominatim). With both the bundle is about 220 MB, 105 MB
 compressed: under Google Play's 200 MB for an app's base download.
@@ -352,7 +352,7 @@ neither the data that is not in git nor the legal pages (see "Building the bundl
 On a computer with the Android SDK (platform 36) and JDK 17 or newer:
 
 ```sh
-python3 -I scripts/app_bundle.py apps/android/app/bundle/www --data ~/Work/tiny-vienna/site
+python3 -I scripts/app_bundle.py apps/android/app/bundle/www --data <checkout>/site
 cd apps/android && ./gradlew testDebugUnitTest bundleRelease assembleRelease \
   -Ptinymaps.versionName=1.0.0 -Ptinymaps.versionCode=1
 # -Ptinymaps.buildDir=/some/other/disk/build puts the build output elsewhere
@@ -385,7 +385,7 @@ but upside down. The icon is `apps/icon-1024.png`. `TinyMaps.entitlements` asks 
 maps.nenaj.at and world.nenaj.at (universal links, see "Links that open the app").
 
 ```sh
-python3 -I scripts/app_bundle.py apps/ios/Web --data ~/Work/tiny-vienna/site   # the bundle, as the folder Web
+python3 -I scripts/app_bundle.py apps/ios/Web --data <checkout>/site   # the bundle, as the folder Web
                                                   # (not in git; a real folder: xtool copies a symlink as a symlink)
 cd apps/ios
 xtool dev build                                   # xtool/TinyMaps.app, unsigned
@@ -867,7 +867,7 @@ dot), and a rule in `site/_headers` giving `/.well-known/apple-app-site-associat
 The builds for the stores come from a computer with all the data and the apps' legal pages, not from CI:
 
 ```sh
-python3 -I scripts/app_bundle.py <bundle> --data ~/Work/tiny-vienna/site      # legal pages from ~/.config/tiny-maps/legal
+python3 -I scripts/app_bundle.py <bundle> --data <checkout>/site      # legal pages from ~/.config/tiny-maps/legal
 # Android: the bundle as apps/android/app/bundle/www, then
 ./gradlew bundleRelease -Ptinymaps.versionName=1.0.0 -Ptinymaps.versionCode=1   # signed with release.sign (above)
 # iOS: the bundle as a real folder apps/ios/Web, then

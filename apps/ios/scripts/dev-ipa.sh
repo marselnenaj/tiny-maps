@@ -4,7 +4,7 @@
 # development signature for both (omarchy-apple-dev tools/sign-dev.sh) and a check of what came out.
 #   apps/ios/scripts/dev-ipa.sh OUT.ipa
 # It builds in a copy of apps/ios under WORK, so the checkout stays as it is. What it needs from the machine:
-#   WORK      where to build (default /mnt/linux-data/tiny-maps-build/island; big, not on the system disk)
+#   WORK      where to build (default $HOME/.cache/tiny-maps-build/island; big, use a large disk)
 #   TOOLKIT   the omarchy-apple-dev checkout (tools/appintentsmeta.py, tools/sign-dev.sh)
 #   SDK       the iPhoneOS SDK of xtool's Swift SDK
 #   SSU       Xcode's SiriSSUKitModel resources (the folder with prefix/ and standardAppShortcutNegatives/)
@@ -17,12 +17,12 @@ set -euo pipefail
 out=${1:?usage: dev-ipa.sh OUT.ipa}
 here=$(cd "$(dirname "$0")/.." && pwd)
 repo=$(cd "$here/../.." && pwd)
-WORK=${WORK:-/mnt/linux-data/tiny-maps-build/island}
+WORK=${WORK:-$HOME/.cache/tiny-maps-build/island}
 TOOLKIT=${TOOLKIT:-$(ls -d "$HOME"/.local/share/tomacco/apple-dev/checkout/*/ | head -1)}
 SDK=${SDK:-$(ls -d "$HOME"/.config/swiftpm/swift-sdks/darwin.artifactbundle/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS*.sdk | head -1)}
-SSU=${SSU:-/mnt/linux-data/tiny-maps-build/ios/SiriSSUKitModel}
+SSU=${SSU:-$HOME/.cache/tiny-maps-build/ios/SiriSSUKitModel}
 DEV=${DEV:-$HOME/.config/omarchy-apple-dev/development}
-DATA=${DATA:-$HOME/Work/tiny-vienna/site}
+DATA=${DATA:-$repo/site}
 CONFIG=${CONFIG:-debug}
 # (rcodesign lives in the toolkit's own home; last on the path, so its older xtool is not the one that builds)
 export PATH="$HOME/.local/share/swiftly/bin:$PATH:$HOME/.local/share/tomacco/apple-dev/home/.local/bin"

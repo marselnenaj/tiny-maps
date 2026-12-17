@@ -148,12 +148,12 @@ export function memoryCache({ maxBytes = 128 << 20, maxEntries = 50000, dir = ""
           const until = f.name.endsWith(".tmp") ? 0 : JSON.parse(await Deno.readTextFile(p)).until;
           if (!(until > now)) { await Deno.remove(p); continue; }
           files.push({ p, until, size: st.size });
-        } catch { try { await Deno.remove(p); } catch {} }
+        } catch { stats.diskErrors++; try { await Deno.remove(p); } catch { stats.diskErrors++; } }
       }
     } catch { stats.diskErrors++; return; }
     files.sort((a, b) => a.until - b.until);
     let total = files.reduce((n, f) => n + f.size, 0);
-    for (const f of files) { if (total <= diskBytes) break; try { await Deno.remove(f.p); total -= f.size; } catch {} }
+    for (const f of files) { if (total <= diskBytes) break; try { await Deno.remove(f.p); total -= f.size; } catch { stats.diskErrors++; } }
   }
   const cache = {
     async match(r) {
@@ -266,7 +266,7 @@ export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), s
   // nothing found too (komoot's Photon would rarely find more, and every key typed would ask it again), except a
   // search a single-country shard marks as beyond its border (X-Geocoder-Abroad: 1): that one goes to komoot. It not
   // answering (down, an error, 1.5 s) sends the search on to komoot under the cap above, and the next ones too for 30 s.
-  const local = { asked: 0, answered: 0, empty: 0, failed: 0, toKomoot: 0, abroad: 0, abroadOwn: 0, downUntil: 0, last: null };
+  const local = { asked: 0, answered: 0, empty: 0, failed: 0, parseErrors: 0, toKomoot: 0, abroad: 0, abroadOwn: 0, abroadFailed: 0, downUntil: 0, last: null };
   async function own(url) {
     const isApi = /^\/api\/?$/.test(url.pathname);
     const isRev = /^\/reverse\/?$/.test(url.pathname);
@@ -278,12 +278,12 @@ export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), s
       if (r.ok) {
         const body = await r.text();
         local.answered++;
-        try { if (!JSON.parse(body).features?.length) local.empty++; } catch {}
+        try { if (!JSON.parse(body).features?.length) local.empty++; } catch { local.parseErrors++; }
         const res = new Response(body, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" } });
         return { res, abroad: r.headers.get("X-Geocoder-Abroad") === "1" };
       }
       await r.body?.cancel();
-    } catch {}
+    } catch (e) { log(`own geocoder error: ${scrub(e?.name || "error")}`); }
     local.failed++; local.toKomoot++;
     local.downUntil = clock() + 30000;
     if (!(local.loggedAt > clock() - 60000)) { local.loggedAt = clock(); log("own geocoder failed: komoot's Photon for 30 s"); }
@@ -299,7 +299,7 @@ export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), s
       // a place beyond the border ("München", "Marienplatz München"): komoot's Photon knows the streets and objects
       // there, under its cap; our own answer (the places only) when komoot is busy or fails
       local.abroad++;
-      try { const r = await outward(input, init, url, host, method); if (r.ok) return r; await r.body?.cancel(); } catch {}
+      try { const r = await outward(input, init, url, host, method); if (r.ok) return r; await r.body?.cancel(); } catch { local.abroadFailed++; }
       local.abroadOwn++;
       return mine.res;
     }
@@ -500,5 +500,5 @@ if (import.meta.main) {
     onError: (e) => { console.error("api relay:", scrub(e?.name || "error")); return new Response("error", { status: 500, headers: { "Cache-Control": "no-store" } }); },
   }, (req, info) => relay.handle(req, info));
   const stop = () => { relay.close(); server.shutdown(); };
-  try { Deno.addSignalListener("SIGTERM", stop); Deno.addSignalListener("SIGINT", stop); } catch {}
+  try { Deno.addSignalListener("SIGTERM", stop); Deno.addSignalListener("SIGINT", stop); } catch (e) { console.error("signal listener unavailable:", e?.name || "error"); }
 }

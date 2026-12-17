@@ -6,7 +6,7 @@ registration, no terms accepted on download) go in.
 
 ## How it is built
 
-`RAIL_HOME=/mnt/linux-data/tiny-maps/rail-eu python3 -I scripts/rail_europe.py` (everything on the data disk):
+`RAIL_HOME=$HOME/.local/share/tiny-maps/rail-eu python3 -I scripts/rail_europe.py` (everything on the data disk):
 
 1. OpenStreetMap: the Geofabrik extract of Europe (about 36 GB, refreshed monthly), filtered with osmium to the
    railways (about 400 MB), and from that `rail_osm.py extract`: the railway tunnels, the lines without overhead wire,

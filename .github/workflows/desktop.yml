@@ -48,12 +48,13 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
+          cache: npm
       - name: Fonts for every script, WebKit
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q fonts-noto-core fonts-noto-cjk
-          npm install --no-save --no-package-lock playwright-core@1.65.1
-          npx playwright-core install --with-deps webkit
+          npm ci --ignore-scripts
+          ./node_modules/.bin/playwright-core install --with-deps webkit
       - name: Every language, running, starting and the error
         run: node desktop/check-ui.mjs --engine webkit --out window
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -146,6 +147,9 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
+          cache: npm
+      - name: Install lockfile-pinned CLI tools
+        run: npm ci --ignore-scripts
       # The build never sees the updater's key: it runs the build scripts and the code of every dependency. With update
       # files on, `tauri build` wants a key to sign them (and only then makes the macOS .app.tar.gz), so it gets one
       # of its own, made here and thrown away after; its signatures are deleted, and the next step signs the same
@@ -166,14 +170,14 @@ jobs:
             echo "::warning::no TAURI_SIGNING_PRIVATE_KEY: ${{ matrix.name }} is built without update files, its launchers do not update to $VERSION"
             config="{\"version\":\"$VERSION\",\"bundle\":{\"createUpdaterArtifacts\":false}}"
           else
-            npx --yes @tauri-apps/cli@2.13.0 signer generate --ci --force --write-keys "$RUNNER_TEMP/build-only.key" > /dev/null
+            npx --no-install tauri signer generate --ci --force --write-keys "$RUNNER_TEMP/build-only.key" > /dev/null
             export TAURI_SIGNING_PRIVATE_KEY="$RUNNER_TEMP/build-only.key" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
           fi
           # (macOS: hdiutil on GitHub's runners now and then finds its own scratch disk image still attached and the dmg
           # step fails, "Searching for mounted interstitial disk image"; the build is fine. Up to two more tries, after
           # detaching what is left and a pause; everything else fails at once as before)
           for try in 1 2 3; do
-            if npx --yes @tauri-apps/cli@2.13.0 build --ci --bundles ${{ matrix.bundles }} --config "$config" 2>&1 | tee build.log; then break; fi
+            if npx --no-install tauri build --ci --bundles ${{ matrix.bundles }} --config "$config" 2>&1 | tee build.log; then break; fi
             if [ "$RUNNER_OS" != macOS ] || [ "$try" = 3 ] || ! grep -q "bundle_dmg" build.log; then exit 1; fi
             echo "::warning::dmg step failed (try $try), detaching leftover images and trying again"
             # (only the images made by our own dmg step, never the runner's)
@@ -200,7 +204,7 @@ jobs:
           b=target/release/bundle
           # (what tauri build signs: the NSIS setup, the macOS .app.tar.gz, the .deb and the AppImage)
           for f in "$b"/nsis/*-setup.exe "$b"/macos/*.app.tar.gz "$b"/deb/*.deb "$b"/appimage/*.AppImage; do
-            npx --yes @tauri-apps/cli@2.13.0 signer sign --app-version "$VERSION" "$f" > /dev/null
+            npx --no-install tauri signer sign --app-version "$VERSION" "$f" > /dev/null
             test -s "$f.sig"
             echo "signed $f"
           done

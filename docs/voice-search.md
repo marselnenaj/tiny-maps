@@ -103,7 +103,7 @@ microphone, the close button or typing ends the dialog at once; "Ja"/"Nein" and 
 carries `data-vs-talk` (speaking, listening, thinking) while it runs and `data-vs-asked`, `data-vs-outcome` after.
 
 Measured on the bench's stored readings with a user who answers truly (tuned on the "set" clips, reported on the
-held-out names; `sim_dialog.mjs` in `/mnt/linux-data/tiny-maps-asr/bench`):
+held-out names; `sim_dialog.mjs` in `$ASR_DATA_DIR/bench`):
 
 | held-out | wrong place today | after "heard right?" only | after both questions | asked "heard right?" | asked "which one?" | any question |
 |---|---|---|---|---|---|---|
@@ -119,7 +119,7 @@ without a question; asking there too (0.95) would ask in 31 to 40 % of clean tur
 model barely believes is rare (2 of 300 held-out clips). No question was asked for silence, noise or other voices (0 of
 20), nor for names outside the index (0 of 90). The matching itself is unchanged on the 706 stored readings of both
 sets. A street whose house number is not in the register, so that its row is gone, is always asked about. In the browser test the dialog's answers are
-recordings of the site's own voices, in `/mnt/linux-data/tiny-maps-asr/audio/dialog` (`phrases-dialog.json`,
+recordings of the site's own voices, in `$ASR_DATA_DIR/audio/dialog` (`phrases-dialog.json`,
 `cases-dialog.json`): which one by kind, by number, "egal", "abbrechen", silence twice, "ja" to a confirmation,
 "nein" and a new try, the way there in German and English.
 
@@ -230,7 +230,7 @@ nothing else got worse: on the bench's 300 held-out clips of random names (none 
 question comes in 0 to 1 % of turns, the first row is right as often as before (86, 80 and 52 % against 86, 79
 and 51 % clean, at 20 and at 10 dB SNR), and names outside the index and noise are never asked about. In 45 % of the
 hard set the name said is in none of the four readings: there only the list and the question help. The evaluation
-is kept in `/mnt/linux-data/tiny-maps-asr/pairs` (`mine.mjs`, `synth.mjs`, `run_asr.mjs`, `eval.mjs`).
+is kept in `$ASR_DATA_DIR/pairs` (`mine.mjs`, `synth.mjs`, `run_asr.mjs`, `eval.mjs`).
 
 ## Measured (December 2026)
 
@@ -257,7 +257,7 @@ Wien's names and said by the site's two German voices, never used to tune the ma
 
 The rest is passed on as heard. Phrases that are not in the index were never turned into a place (0 of 30); silence
 and noise gave no place (0 of 20). These are synthetic voices: real recordings from phones are the next check
-(`?asrtest` saves them). The evaluation is kept in `/mnt/linux-data/tiny-maps-asr` (bench/, work/).
+(`?asrtest` saves them). The evaluation is kept in `$ASR_DATA_DIR` (bench/, work/).
 
 ## Privacy
 

@@ -11,21 +11,77 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2 (v2.0.5)
+        with:
+          deno-version: 2.9.8
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2 (v2.9.3)
+        with:
+          workspaces: relay/geocoder -> target
       - name: JavaScript parses
-        run: for f in worker.js local/serve.mjs local/phone/*.mjs site/*.js site/*.mjs site/tts/voca.mjs scripts/*.mjs desktop/*.mjs desktop/ui/*.js desktop/ui/i18n/*.js apps/ios/Sources/TinyMaps/bridge.js apps/ios/Tests/*.mjs apps/android/app/src/main/res/raw/bridge.js apps/store/graphics.mjs; do node --check "$f"; done
+        run: for f in worker.js relay/*.mjs local/serve.mjs local/phone/*.mjs site/*.js site/*.mjs site/tts/voca.mjs scripts/*.mjs desktop/*.mjs desktop/ui/*.js desktop/ui/i18n/*.js apps/ios/Sources/TinyMaps/bridge.js apps/ios/Tests/*.mjs apps/android/app/src/main/res/raw/bridge.js apps/store/graphics.mjs; do node --check "$f"; done
+      - name: Shell scripts parse
+        run: for f in apps/android/emulator-test.sh apps/ios/scripts/dev-ipa.sh relay/geocoder/update.sh scripts/*.sh scripts/wasm/build.sh; do bash -n "$f"; done
       - name: The launcher has every word in all 51 languages
         run: node desktop/check-ui.mjs --words
       - name: Python compiles
         run: python3 -m py_compile scripts/*.py
       - name: Data files are valid JSON
-        run: python3 -c "import json,glob; [json.load(open(f)) for f in ['site/data/cities.json', 'package.json', *glob.glob('site/data/at/*.json')]]"
+        run: python3 -c "import json,glob; [json.load(open(f)) for f in ['site/data/cities.json', 'package.json', 'package-lock.json', *glob.glob('site/data/at/*.json')]]"
       # the phone apps' bundle (docs/apps.md) still builds: every route has its file, every service worker.js asks
       # is on the apps' list
       - name: Phone app bundle builds
         run: python3 -I scripts/app_bundle.py "$RUNNER_TEMP/phone"
+      - name: Deterministic Node unit tests
+        run: |
+          for t in \
+            scripts/test_air_final.mjs \
+            scripts/test_air_goaround.mjs \
+            scripts/test_cockpit_sight.mjs \
+            scripts/test_fassaden.mjs \
+            scripts/test_fly_phase.mjs \
+            scripts/test_hazard_alps.mjs \
+            scripts/test_hazard_avalanche.mjs \
+            scripts/test_hazard_landslide.mjs \
+            scripts/test_hazard_reports.mjs \
+            scripts/test_hazards.mjs \
+            scripts/test_hazard_tsunami.mjs \
+            scripts/test_hazard_volcano.mjs \
+            scripts/test_station_image.mjs \
+            scripts/test_voice_command.mjs \
+            scripts/test_voice_dialog.mjs \
+            scripts/test_works_europe.mjs \
+            scripts/test_works_scotland.mjs \
+            scripts/test_works_world.mjs; do
+            echo "==> $t"
+            node "$t"
+          done
+      - name: Deterministic Deno unit tests
+        env:
+          DENO_NO_PACKAGE_JSON: "1"
+        run: |
+          for t in \
+            scripts/test_air_day.mjs \
+            scripts/test_air_gear.mjs \
+            scripts/test_air_learn_routes.mjs \
+            scripts/test_air_lineup.mjs \
+            scripts/test_air_takeoff_flag.mjs \
+            scripts/test_air_world.mjs \
+            scripts/test_relay_limits.mjs \
+            scripts/test_upstream_limits.mjs; do
+            echo "==> $t"
+            deno run -A --no-config "$t"
+          done
+      - name: Geocoder Rust tests and clippy
+        working-directory: relay/geocoder
+        run: |
+          cargo test
+          cargo clippy --all-targets

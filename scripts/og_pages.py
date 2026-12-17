@@ -17,8 +17,7 @@ SITE = os.path.join(ROOT, "site")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from og_views import page_pictures  # noqa: E402
 
-_mise = os.path.expanduser("~/.local/share/mise/installs/deno/2.9.8/bin/deno")
-deno = os.environ.get("DENO") or (_mise if os.path.exists(_mise) else shutil.which("deno") or "deno")
+deno = os.environ.get("DENO") or shutil.which("deno") or "deno" 
 if not os.path.exists(os.path.join(ROOT, "relay", "og-assets", "resvg.wasm")):
     sys.exit("relay/og-assets is missing: run python3 -I scripts/og_assets.py first")
 jobs = page_pictures()

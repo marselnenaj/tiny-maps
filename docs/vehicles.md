@@ -209,7 +209,7 @@ drawing (about +-0.5 m), "photo" off a photo, "unverified" not confirmed by a so
 - One file per timetable year at a fixed address, `GTFS_Fahrplan_<year>.zip`; the 2026 file runs from 14 Dec 2025
   to 12 Dec 2026, about 175 MB, updated once a year. After its last day the map shows no trains and one quiet note
   ("Heute gibt es keinen Zugfahrplan.") until the next file is built. To build it once it is published (around the
-  change of timetable in mid-December): `RAIL_DATA=/mnt/linux-data/tiny-maps/rail python3 -I scripts/fetch_rail.py`
+  change of timetable in mid-December): `RAIL_DATA=$HOME/.local/share/tiny-maps/rail python3 -I scripts/fetch_rail.py`
   (tries next year's file, then this year's), then deploy `site/data/rail/`. Build it on or after the new
   timetable's first day: the map shows trains only from the file's first day on.
 - `scripts/rail.py` keeps the trains (route type 2; the rail replacement buses left out) and one ordinary week (the

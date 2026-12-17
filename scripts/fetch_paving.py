@@ -13,7 +13,7 @@ shoulders along every taxiway and runway are mapped as nothing at all: both show
 
 Data (c) OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright).
 
-    PAVING_HOME=/mnt/linux-data/tiny-maps/airport-paving python3 -I scripts/fetch_paving.py [ICAO ...]
+    PAVING_HOME=$HOME/.local/share/tiny-maps/airport-paving python3 -I scripts/fetch_paving.py [ICAO ...]
 
 PAVING_HOME holds the work files (off a worn disk): paving.osm.pbf (the tags used here, out of the whole extract),
 ext/<ICAO>.osm.pbf (that in a box of about 8 km around each airport) and the GeoJSON exported from them, made again
@@ -40,7 +40,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 AIRPORTS = json.load(open(ROOT / "relay" / "airports.json"))
 OUT = ROOT / "site" / "data" / "paving"
-HOME = Path(os.environ.get("PAVING_HOME", "/mnt/linux-data/tiny-maps/airport-paving"))
+HOME = Path(os.environ.get("PAVING_HOME", str(Path.home() / ".local/share/tiny-maps/airport-paving")))
 OSM_PBF = Path(os.environ.get("OSM_PBF", HOME.parent / "osm" / "europe-latest.osm.pbf"))
 OSMIUM = shlex.split(os.environ.get("OSMIUM", f"podman run --rm -v {HOME.parent}:{HOME.parent} localhost/osmium osmium"))
 BOX = 0.075        # half the box cut around an airport, degrees of latitude (about 8 km)

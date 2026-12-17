@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # The offline maps, once a month (docs/offline.md): Planetiler builds the map tiles from the Geofabrik extracts with
 # OpenFreeMap's settings (the same OpenMapTiles schema, so the map's style draws them the same), then
 # scripts/offline_packs.py cuts them into the packages under site/offline/. Nothing is fetched from OpenFreeMap's tile
@@ -18,7 +18,7 @@
 # OFFLINE_HOME holds the tools, the downloads and the builds (about 5 GB; default .offline/ in the repository).
 # JAVA: a Java 25 or newer (default: java on the PATH, else the newest JDK under $OFFLINE_HOME/jdk).
 # About 15 minutes for Austria on a quiet machine; Norway and Finland take longer (their whole extract is read).
-set -e
+set -euo pipefail
 cd "$(dirname "$0")/.."
 HOME_DIR=${OFFLINE_HOME:-$PWD/.offline}
 mkdir -p "$HOME_DIR/planetiler" "$HOME_DIR/fonts" "$HOME_DIR/build" "$HOME_DIR/data"
@@ -26,11 +26,11 @@ PLANETILER_VERSION=0.11.1
 PLANETILER_SHA256=ab583af53394d7e0218b8af209e9beb94138e64089f4cac5d087aac8b56e2d81
 JAR="$HOME_DIR/planetiler/planetiler-$PLANETILER_VERSION.jar"
 
-if [ -z "$JAVA" ]; then
-  JAVA=$(ls -d "$HOME_DIR"/jdk/jdk-*/bin/java 2>/dev/null | sort -V | tail -n 1)
+if [ -z "${JAVA:-}" ]; then
+  JAVA=$(ls -d "$HOME_DIR"/jdk/jdk-*/bin/java 2>/dev/null | sort -V | tail -n 1 || true)
   [ -n "$JAVA" ] || JAVA=java
 fi
-"$JAVA" -version 2>&1 | head -n 1
+("$JAVA" -version 2>&1 || true) | head -n 1
 if [ ! -f "$JAR" ]; then
   curl -fsSL -o "$JAR.part" "https://github.com/onthegomap/planetiler/releases/download/v$PLANETILER_VERSION/planetiler.jar"
   echo "$PLANETILER_SHA256  $JAR.part" | sha256sum -c -
@@ -55,7 +55,7 @@ tiles() {
     || { tail -n 20 "$HOME_DIR/build/$name/planetiler.log" >&2; exit 1; }
 }
 WORLD=""
-if [ "$1" = "world" ]; then
+if [ "${1:-}" = "world" ]; then
   d="$HOME_DIR/build/welt"
   mkdir -p "$d"
   # (the filtered file carries the planet's week: a new month downloads the new planet, a rerun the same day does not)
@@ -82,7 +82,7 @@ if [ "$1" = "world" ]; then
 fi
 tiles austria europe/austria-latest.osm.pbf
 CAPITALS=""
-if [ "$1" != "austria" ]; then
+if [ "${1:-}" != "austria" ]; then
   # the capitals with live public transport (site/data/feeds.json): their country's extract, cut to the city
   tiles helsinki europe/finland-latest.osm.pbf --bounds=24.5,60.05,25.3,60.35
   tiles oslo europe/norway-latest.osm.pbf --bounds=10.4,59.75,11.1,60.1

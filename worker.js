@@ -69,7 +69,7 @@ function fromHere(request, url) {
   for (const h of ["Origin", "Referer"]) {
     const v = request.headers.get(h);
     if (!v) continue;
-    try { if (new URL(v).origin === url.origin) return true; } catch {}
+    try { if (new URL(v).origin === url.origin) return true; } catch { continue; }
   }
   return false;
 }
@@ -139,7 +139,7 @@ async function pvWords(hl, env, url) {
   if (hl === "de") return { ui: {}, places: {} };
   if (hl && hl !== "en") {
     const res = await env.ASSETS.fetch(new Request(new URL(`/i18n/${hl}.json`, url))).catch(() => null);
-    if (res?.ok) { try { const j = await res.json(); return { ui: { ...PV_EN, ...(j.ui || {}) }, places: j.places || {} }; } catch {} }
+    if (res?.ok) { try { const j = await res.json(); return { ui: { ...PV_EN, ...(j.ui || {}) }, places: j.places || {} }; } catch (e) { console.error("pvWords parse error:", hl, e?.name || "error"); } }
   }
   return { ui: PV_EN, places: PV_EN };
 }
@@ -340,7 +340,7 @@ export default {
     }
     // a city typed with a capital (phones capitalise the first letter: /Wien) or with index.html: its own address
     let path = url.pathname;
-    try { path = decodeURIComponent(path); } catch {}
+    try { path = decodeURIComponent(path); } catch { /* keep raw pathname */ }
     const typed = path.match(/^\/([A-Za-zÄÖÜäöü. -]+)(?:\/(?:index\.html)?)?$/);
     if (typed) {
       const lower = typed[1].toLowerCase().replace(/[. -]/g, "").replace("ö", "oe").replace("ä", "ae").replace("ü", "ue");
@@ -487,7 +487,7 @@ async function trip(url, ctx) {
     let text;
     try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); }
     catch { text = new TextDecoder("windows-1252").decode(buf); }
-    try { raw = JSON.parse(text); } catch {}
+    try { raw = JSON.parse(text); } catch (e) { console.error("efa json parse error:", e?.name || "error"); }
   }
   if (!raw) return new Response("upstream answer", { status: 502 });
   const pt = (p) => ({ name: (p.nameWO || p.name || "").replace(/^Wien[ ,]+/, ""), time: p.dateTime?.rtTime || p.dateTime?.time || "" });

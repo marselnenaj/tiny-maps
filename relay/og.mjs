@@ -344,7 +344,7 @@ export function tileSource({ realFetch = globalThis.fetch.bind(globalThis), dir 
   let template = null, templateAt = 0;
   const mem = new Map();   // "z/x/y" -> layers, the most recent 48
   let minute = 0, asked = 0, running = 0;
-  const counts = { fetched: 0, failed: 0, refused: 0, disk: 0 };
+  const counts = { fetched: 0, failed: 0, refused: 0, disk: 0, diskErrors: 0 };
   async function tpl() {
     if (template && Date.now() - templateAt < 6 * 3600e3) return template;
     const r = await realFetch("https://tiles.openfreemap.org/planet", { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(5000) });
@@ -359,7 +359,7 @@ export function tileSource({ realFetch = globalThis.fetch.bind(globalThis), dir 
     const t = await tpl();
     const ver = t.split("/").slice(-4, -3)[0];
     const file = dir ? `${dir}/tiles/${ver}-${name}.pbf` : "";
-    if (file) { try { const b = await Deno.readFile(file); counts.disk++; return b; } catch {} }
+    if (file) { try { const b = await Deno.readFile(file); counts.disk++; return b; } catch (e) { if (!(e instanceof Deno.errors.NotFound)) counts.diskErrors++; } }
     // a bounded number of tiles a minute for everyone together, two at a time
     const m = Math.floor(Date.now() / 60000);
     if (m !== minute) { minute = m; asked = 0; }
@@ -387,7 +387,7 @@ export function tileSource({ realFetch = globalThis.fetch.bind(globalThis), dir 
       let b = await readLim(r.body, 4 << 20);
       if (b[0] === 0x1f && b[1] === 0x8b) b = await readLim(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip")), 16 << 20);
       counts.fetched++;
-      if (file) { try { await Deno.mkdir(`${dir}/tiles`, { recursive: true }); const tmp = `${file}.${crypto.randomUUID()}.tmp`; await Deno.writeFile(tmp, b); await Deno.rename(tmp, file); } catch {} }
+      if (file) { try { await Deno.mkdir(`${dir}/tiles`, { recursive: true }); const tmp = `${file}.${crypto.randomUUID()}.tmp`; await Deno.writeFile(tmp, b); await Deno.rename(tmp, file); } catch (e) { counts.diskErrors++; log(`tiles cache write failed: ${e?.name || "error"}`); } }
       return b;
     } catch (e) { counts.failed++; log(`tiles: ${e?.name === "TimeoutError" ? "timeout" : "failed"}`); throw e; } finally { running--; }
   }
@@ -762,7 +762,7 @@ export function createOgRelay(opts = {}) {
   const trustProxy = opts.trustProxy ?? env("OG_TRUST_PROXY") === "1";
   const log = opts.log ?? ((...a) => console.error("og relay:", ...a));
   const tiles = opts.tiles ?? tileSource({ dir, perMin: num("OG_TILES_PER_MIN", 60), off: env("OG_TILES") === "off", log, realFetch: opts.fetch });
-  const stats = { pictures: 0, cached: 0, plain: 0, refused: { bad: 0, rate: 0, busy: 0 }, errors: 0 };
+  const stats = { pictures: 0, cached: 0, plain: 0, refused: { bad: 0, rate: 0, busy: 0 }, errors: 0, diskErrors: 0 };
   const mem = new Map();   // canonical key -> { png, full }, the most recent 64
   let queue = Promise.resolve(), waiting = 0;
   let salt = crypto.getRandomValues(new Uint8Array(32)), saltDay = Math.floor(Date.now() / 86400000);
@@ -810,13 +810,13 @@ export function createOgRelay(opts = {}) {
         for await (const f of Deno.readDir(`${dir}/${sub}`)) {
           if (!f.isFile) continue;
           const p = `${dir}/${sub}/${f.name}`;
-          try { const st = await Deno.stat(p); files.push({ p, t: st.mtime?.getTime() || 0, size: st.size }); } catch {}
+          try { const st = await Deno.stat(p); files.push({ p, t: st.mtime?.getTime() || 0, size: st.size }); } catch { stats.diskErrors++; }
         }
-      } catch {}
+      } catch (e) { if (!(e instanceof Deno.errors.NotFound)) stats.diskErrors++; }
     }
     files.sort((a, b) => a.t - b.t);
     let total = files.reduce((n, f) => n + f.size, 0);
-    for (const f of files) { if (total <= diskBytes) break; try { await Deno.remove(f.p); total -= f.size; } catch {} }
+    for (const f of files) { if (total <= diskBytes) break; try { await Deno.remove(f.p); total -= f.size; } catch { stats.diskErrors++; } }
   }
   const timer = setInterval(() => sweep().catch(() => {}), 600000);
   Deno.unrefTimer?.(timer);
@@ -832,7 +832,7 @@ export function createOgRelay(opts = {}) {
     const out = await renderPng(ogSvg(o, v, got));
     const full = !!got || env("OG_TILES") === "off";
     if (!got) stats.plain++;
-    if (dir && full) { try { const f = await fileOf(key); await Deno.mkdir(`${dir}/img`, { recursive: true }); const tmp = `${f}.${crypto.randomUUID()}.tmp`; await Deno.writeFile(tmp, out); await Deno.rename(tmp, f); } catch {} }
+    if (dir && full) { try { const f = await fileOf(key); await Deno.mkdir(`${dir}/img`, { recursive: true }); const tmp = `${f}.${crypto.randomUUID()}.tmp`; await Deno.writeFile(tmp, out); await Deno.rename(tmp, f); } catch (e) { stats.diskErrors++; log(`img cache write failed: ${e?.name || "error"}`); } }
     return { png: out, full };
   }
   async function handle(req, info) {
@@ -847,7 +847,7 @@ export function createOgRelay(opts = {}) {
     const hit = mem.get(key);
     if (hit) { memSet(key, hit); stats.cached++; return png(req.method === "HEAD" ? null : hit.png, hit.full); }
     const ip = ipv6Prefix((trustProxy && req.headers.get("CF-Connecting-IP")?.trim()) || info?.remoteAddr?.hostname || "?");
-    if (dir) { try { const b = await Deno.readFile(await fileOf(key)); stats.cached++; memSet(key, { png: b, full: true }); return png(req.method === "HEAD" ? null : b, true); } catch {} }
+    if (dir) { try { const b = await Deno.readFile(await fileOf(key)); stats.cached++; memSet(key, { png: b, full: true }); return png(req.method === "HEAD" ? null : b, true); } catch (e) { if (!(e instanceof Deno.errors.NotFound)) stats.diskErrors++; } }
     if (await tooFast(ip)) { stats.refused.rate++; return plain(429, "busy", { "Retry-After": "60" }); }
     let job = inFlight.get(key);
     if (!job) {
@@ -878,5 +878,5 @@ if (import.meta.main) {
   const server = Deno.serve({ port, hostname, onListen: () => console.error(`og relay on http://${hostname}:${port}`),
     onError: () => new Response("error", { status: 500, headers: { "Cache-Control": "no-store" } }) }, (req, info) => relay.handle(req, info));
   const stop = () => { relay.close(); server.shutdown(); };
-  try { Deno.addSignalListener("SIGTERM", stop); Deno.addSignalListener("SIGINT", stop); } catch {}
+  try { Deno.addSignalListener("SIGTERM", stop); Deno.addSignalListener("SIGINT", stop); } catch (e) { console.error("signal listener unavailable:", e?.name || "error"); }
 }

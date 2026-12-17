@@ -12,7 +12,7 @@ second and megapixels shaded a second first; draw calls and triangles per frame 
 ```
 python3 -I scripts/stamp.py && python3 -I scripts/pages.py
 DENO_DIR=/tmp/deno NO_BROWSER=1 AIR=off PORT=9871 deno run -A local/serve.mjs &
-CHROMIUM=$HOME/.local/bin/secure-chromium CHROMIUM_ARGS="--secure-local-port={port}" \
+CHROMIUM=/path/to/chromium CHROMIUM_ARGS="" \
   node scripts/perf_check.mjs <playwright-core index.mjs> http://127.0.0.1:9871 [out dir]
 ```
 

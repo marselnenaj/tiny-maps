@@ -5,7 +5,7 @@ a fresh folder, checked against the last good one, and only then site/data/rail-
 build that looks wrong keeps the old data in place and sends an ntfy note (the network monitor's settings,
 ~/.config/network-monitor/config.json, when there; else only the log). Never deploys: scripts/rail_update.sh does.
 
-  RAIL_HOME=/mnt/linux-data/tiny-maps/rail-eu python3 -I scripts/rail_europe.py
+  RAIL_HOME=$HOME/.local/share/tiny-maps/rail-eu python3 -I scripts/rail_europe.py
 
 RAIL_HOME holds everything (keep it off a worn disk): <feed>/gtfs.zip and its matched copy, osm/ (the railway extract
 and what rail_osm.py makes of it, refreshed when older than OSM_DAYS, 30), site/<build>/ (each build in a folder of
@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 from rail_feeds import FEEDS   # noqa: E402
 
-HOME = Path(os.environ.get("RAIL_HOME", "/mnt/linux-data/tiny-maps/rail-eu"))
+HOME = Path(os.environ.get("RAIL_HOME", str(Path.home() / ".local/share/tiny-maps/rail-eu")))
 TOOLS = HOME.parent / "tools"
 PFAEDLE = Path(os.environ.get("PFAEDLE", TOOLS / "pfaedle" / "build" / "pfaedle"))
 OSM_DIR = HOME.parent / "osm"

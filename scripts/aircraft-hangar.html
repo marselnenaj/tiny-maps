@@ -151,7 +151,9 @@ models.forEach((id, i) => {
   if (labels) {
     const d = document.createElement("div"); d.className = "lab"; d.style.left = cx + "px"; d.style.top = cy + "px";
     const dims = q.get("labels") === "dims" ? `${(q.get("names") || "").split(",")[i] || id.toUpperCase()}` : id;
-    d.innerHTML = `<b>${dims}</b><span>${q.get("labels") === "dims" ? `${sp.L.toFixed(1)} m lang, ${sp.S.toFixed(1)} m Spannweite` : code || "plain"}</span>`; document.getElementById("wrap").append(d);
+    const b = document.createElement("b"); b.textContent = dims;
+    const s = document.createElement("span"); s.textContent = q.get("labels") === "dims" ? `${sp.L.toFixed(1)} m lang, ${sp.S.toFixed(1)} m Spannweite` : code || "plain";
+    d.append(b, s); document.getElementById("wrap").append(d);
   }
 });
 document.body.dataset.done = "1";

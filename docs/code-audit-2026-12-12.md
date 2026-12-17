@@ -17,7 +17,7 @@ bereits erledigte Punkte nicht noch einmal.
 
 Werkzeuge:
 
-- **JS/MJS**: ESTree-Parser (`parseAst` aus rolldown, gelesen aus `~/Work/vienna-sandbox/node_modules`) über 139
+- **JS/MJS**: ESTree-Parser (`parseAst` aus rolldown, gelesen aus `<sandbox>/node_modules`) über 139
   Dateien. Drei Durchläufe: nie gelesene Deklarationen, vom Top-Level nicht erreichbare Funktionen, Exporte ohne
   Fundstelle ausserhalb der eigenen Datei (Wortgrenzen-Suche, erfasst auch `m.name`).
 - **CSS**: eigener Regel-Zerleger (Kommentare entfernt, `@media`-Kontext mitgeführt), Klassen und IDs als ganze
@@ -37,7 +37,7 @@ Grenzen, die für die Einstufung zählen:
   Alle Aussagen zu Performance sind statische Analyse, keine Messung.
 - Verweise, die erst zur Laufzeit aus Daten entstehen (OSM-Tags, Antworten der Relays, die Rechtsseiten ausserhalb
   des Repos), sieht die Suche nicht. Solche Funde sind höchstens MEDIUM.
-- Tests ausserhalb des Repos (`~/Work/vienna-sandbox`) wurden nur stichprobenweise für zehn Test-Hooks geprüft.
+- Tests ausserhalb des Repos (`<sandbox>`) wurden nur stichprobenweise für zehn Test-Hooks geprüft.
 - `site/tts/` (109 MB, 295 Dateien) und `relay/geocoder/` (Rust) wurden nur nach Grösse und Verweisen betrachtet.
 - Lokal ausgeschlossen über `.git/info/exclude` und deshalb nicht im Suchkorpus: `.claude/`, `.mcp.json`,
   `site/impressum.html`, `site/datenschutz.html`, `site/legal.html`, `site/privacy.html`, `site/legal.css` (die
@@ -164,7 +164,7 @@ keine App und kein Doc im Repo:
 `__sheetLast`, `__sideRoom`, `__trainHooks`, `__tvUnderlayReady`, `__vehCamera`, `__vehCourse`, `__vehLane`,
 `__vehSmoothDev`, `__vehSpaced`.
 
-Stichprobe von zehn dieser Namen in `~/Work/vienna-sandbox` (ohne `node_modules`): einer gefunden (`__island`),
+Stichprobe von zehn dieser Namen in `<sandbox>` (ohne `node_modules`): einer gefunden (`__island`),
 neun nicht. Konfidenz MEDIUM. Die Abfrage `new URLSearchParams(location.search).has("test")` steht 17-mal
 ausgeschrieben in `app.js`; eine Konstante (wie `TEST_SIDE`, `CK3_TEST` es schon tun) wäre eine LOW-Vereinfachung.
 
@@ -444,7 +444,7 @@ Kein versioniertes Asset in `site/` ohne Lader gefunden. Alle Treffer der ersten
 | Verzeichnis `pixel/` im Wurzelordner, leer, nicht versioniert | 0 B | HIGH | entfernen |
 | `.og/` (ignoriert, 26 MB): der Ordner selbst ist in Gebrauch (`scripts/og_pages.py:28` legt `.og/tiles` an, `scripts/og.mjs:5` liest `.og/shot-<slug>.png`). Alt sind darin `grid.png`, `grid2.png`, `grid3.png` (zusammen 3,5 MB) und die Vorschaubilder `og*.png` vom 1. und 2. Dezember, darunter `og-villach.png` für eine Seite, die es nicht mehr gibt | einige MB | MEDIUM (lokal, nicht im Deploy) | nur die alten Bilder entfernen, nicht den Ordner; vorher je Datei prüfen, ob `scripts/og.mjs` sie noch schreibt |
 | 11 unversionierte `site/og-*.jpg` (amsterdam, atlanta, berlin, boston, denver, krefeld, kuala-lumpur, philadelphia, rom, seattle, zagreb), während 16 andere versioniert sind | 1.599.174 B | HIGH | einheitlich entscheiden: einchecken oder `site/og-*.jpg` ignorieren (sie entstehen in `scripts/og_pages.py`) |
-| `data/bus`, ein Link nach `/mnt/linux-data/tiny-maps/bus`, weder versioniert noch ignoriert | | HIGH | in `.gitignore` aufnehmen, wie `site/data/rail-eu` |
+| `data/bus`, ein Link nach `<data-dir>/bus`, weder versioniert noch ignoriert | | HIGH | in `.gitignore` aufnehmen, wie `site/data/rail-eu` |
 | `site/pixel/` (Probe "Innere Stadt in Pixeln"): seit 1. Dezember unverändert ausser dem Stempel; verlinkt nur aus `site/index.html:496`; `site/pixel/og.png` allein 869.008 B | 4,3 MB im Deploy, dazu `scripts/pixel.py`, `scripts/tile_pixel.py`, `scripts/q-pixel.overpass`, `data/pixel.osm.json` (17 MB lokal) | MEDIUM | Entscheidung: Probe behalten oder samt Skripten, Link und der Ausnahme in `apps/ios/Sources/TinyMaps/Router.swift:59` entfernen |
 | Vier Paare gleicher Dateien `apple-touch-icon*.png` und `*-precomposed.png` | 48.881 B doppelt | LOW | bewusst (vermeidet 404 von iOS); alternativ Umleitungen |
 | `desktop/ui/fonts/*` (4) und `desktop/ui/img/*` (4) sind bytegleich mit `site/fonts/*`, `site/icons/*`, `site/og.jpg` | 8 Dateien | LOW | beim Bau kopieren statt doppelt einchecken |
@@ -478,7 +478,7 @@ Kein versioniertes Asset in `site/` ohne Lader gefunden. Alle Treffer der ersten
 | Für `relay/air.mjs` und `relay/rail.mjs` liegt keine Unit im Repo; `relay/systemd/air-learn.service:17` verweist auf `air-relay.service` | | MEDIUM: der Betrieb dieser zwei Relays ist aus dem Repo nicht nachbaubar |
 | `local/phone/layer.mjs:82` importiert `./worker.mjs`; die Datei fehlt im Arbeitsbaum | wird beim Bau des App-Bündels geschrieben (`scripts/app_bundle.py:264`) | kein Befund |
 | Versionen laufen auseinander: `wrangler@4.169.1` in `scripts/deploy.sh:99` und `README.md:251`, `4.171.0` in `package.json`; `playwright-core@1.65.1` in `.github/workflows/desktop.yml:55`, `1.65.2` in `package.json` | | HIGH: die Dependabot-Hebung erreicht die fest eingetragenen Stellen nicht |
-| `scripts/deploy.sh:82` liest Playwright aus `$HOME/Work/vienna-sandbox/node_modules`, Deno aus einem festen Pfad `deno/2.9.8` (Zeile 81) | | LOW: Deploy hängt an einem zweiten Arbeitsordner; kein `package-lock.json`, `node_modules` fehlt im Repo |
+| `scripts/deploy.sh:82` liest Playwright aus `<sandbox>/node_modules`, Deno aus einem festen Pfad `deno/2.9.8` (Zeile 81) | | LOW: Deploy hängt an einem zweiten Arbeitsordner; kein `package-lock.json`, `node_modules` fehlt im Repo |
 | CI prüft mit Node 22, lokal läuft Node 26 | `.github/workflows/check.yml:19` | LOW |
 
 Geprüft und ohne Befund: Jede in `wrangler.jsonc` gesetzte Variable wird in `worker.js` gelesen. `/api/fahrzeug`

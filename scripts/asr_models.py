@@ -2,7 +2,7 @@
 """The speech recognition models of the voice search (docs/voice-search.md): Moonshine Streaming tiny, one per language
 the voice search speaks, fetched at pinned revisions, checked, made smaller and written for the site.
 
-  ASR_HOME=/mnt/linux-data/tiny-maps/asr python3 -I scripts/asr_models.py [langs...]
+  ASR_HOME=$HOME/.local/share/tiny-maps/asr python3 -I scripts/asr_models.py [langs...]
 
 Needs numpy and onnx (onnxruntime for the check at the end), e.g. a venv: python3 -m venv v && v/bin/pip install
 numpy onnx onnxruntime. For each language (default: all of scripts/asr_models.json):

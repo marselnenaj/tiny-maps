@@ -68,7 +68,13 @@ jobs:
           name: portable
       - name: Start and ask
         run: |
-          if command -v unzip >/dev/null 2>&1; then unzip -q tiny-maps-${{ matrix.name }}.zip; else tar -xf tiny-maps-${{ matrix.name }}.zip; fi
+          if command -v unzip >/dev/null 2>&1; then
+            unzip -q tiny-maps-${{ matrix.name }}.zip
+          elif command -v pwsh >/dev/null 2>&1; then
+            pwsh -NoProfile -Command "Expand-Archive -Force -Path 'tiny-maps-${{ matrix.name }}.zip' -DestinationPath '.'"
+          else
+            python3 -m zipfile -e tiny-maps-${{ matrix.name }}.zip .
+          fi
           cd tiny-maps-${{ matrix.name }}
           NO_BROWSER=1 ./${{ matrix.exe }} > log.txt 2>&1 &
           for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:8787/ && break; sleep 1; done

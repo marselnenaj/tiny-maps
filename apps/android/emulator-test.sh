@@ -1,10 +1,10 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # The emulator test of .github/workflows/android.yml: installs the debug app, opens Austria, Wien and the world one
 # after the other and waits for each map. A debug build writes "map ready: <city>" to the log once boot.js has marked
 # the map ready (app.js ran and the map exists), and one line for every answer of /__up/ ("up 200 <host><path> ...").
 # Every page leaves a screenshot and the log behind for the workflow's artifact.
-#   sh apps/android/emulator-test.sh <debug apk> <folder for screenshots and logs>
-set -u
+#   bash apps/android/emulator-test.sh <debug apk> <folder for screenshots and logs>
+set -euo pipefail
 apk=$1
 out=$2
 app=at.nenaj.tinymaps
@@ -46,7 +46,7 @@ keep_page() {
 
 # the package manager can still be starting right after the boot
 for try in 1 2 3; do
-  adb install -r "$apk" && break
+  if adb install -r "$apk"; then break; fi
   [ "$try" = 3 ] && exit 1
   sleep 15
 done
@@ -65,5 +65,5 @@ open_page /welt welt
 keep_page world
 
 echo "errors in the pages' consoles (for reading, not counted):"
-grep -h " E TinyMaps: console:" "$out"/*.log | head -20
+(grep -h " E TinyMaps: console:" "$out"/*.log || true) | head -20
 exit "$fail"

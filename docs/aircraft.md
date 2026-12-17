@@ -364,7 +364,7 @@ before only (`EVAL_LEARNT`):
 Not measured: history beyond 15 days; flights over midnight (the measuring days lost both ends of those; the builder
 finishes them); flights adsb.lol does not see both ends of (the numbers count only flights it saw take off and land,
 so the share covered is likely lower elsewhere). The scripts and numbers of the research are kept in
-`/mnt/linux-data/tiny-maps-air-research/` on the PC; `scripts/test_air_learn_routes.mjs` checks the builder (a tar
+`$AIR_RESEARCH_DIR/` on the PC; `scripts/test_air_learn_routes.mjs` checks the builder (a tar
 split anywhere, long names, staging when prod is missing, the flight over midnight, a broken download keeping the
 table, 21 days) and the relay (learnt before standing data, the weekday, the start, `/flight`, `/health`, the guess).
 
@@ -1245,7 +1245,7 @@ with a reading every 30 s), but moved while standing up (LOWW 29 take-off every 
 every 10 s 76 to 107 m, EDDF landing every 2 s 0.1 to 9.8 m and parked 6.3 m from the stand instead of on it: the
 line-up drawn on along the line, the place's steps let go as it moves); `test_air_coast.mjs` with and without the network as main; `final`, `gear`, `goaround`,
 `takeoff_flag`, `world` pass. Strips (before and after, from above) and a browser look of AUA95E lining up on VIE 29
-(local replay): /mnt/linux-data/tiny-maps-air-lineup/.
+(local replay): $AIR_LINEUP_DIR/.
 
 Not done: the residual against the readings' own heading at the place (the grey line in the strips) stays at 30 to 60
 degrees for some seconds per event at both airports: the drawn way follows OSM's taxiway centrelines (or, without a

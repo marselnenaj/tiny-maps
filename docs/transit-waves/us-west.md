@@ -151,7 +151,7 @@ These are the best candidates for a later wave once someone reads the terms by h
 Deviations from the wave's recipe, both forced by the task's sandbox:
 
 - Static zips were kept in the gitignored `build/tmp-transit-us-west/` inside the worktree (the prescribed
-  `/mnt/linux-data/tiny-maps/tmp-transit-us-west/` is read-only there), and deleted after each build.
+  `$TMP_TRANSIT_DIR/us-west/` is read-only there), and deleted after each build.
 - `scripts/transit_registry.py --prepare` writes feeds.json and the three blocks, then stops with a
   `FileNotFoundError` in its size summary when a city has no `transit2.json` yet. Its output is complete at that
   point; the final run without `--prepare` exits 0.

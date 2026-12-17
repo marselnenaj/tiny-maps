@@ -160,7 +160,7 @@ Results of 2026-12-07 (this PC, Deno 2.9.8):
 
 ## Going live (on the VPS, beside the aircraft, charging and train relays)
 
-The relay needs no secret. On the VPS (vps-xxl, where the tunnel "maps-planes" serves air 8790, charge 8791 and
+The relay needs no secret. On the VPS (where the tunnel "maps-planes" serves air 8790, charge 8791 and
 rail 8792):
 
 1. User and files from a checkout of this branch, including the regional parsers in `relay/works*.mjs` and `relay/hazard*.mjs`
@@ -452,6 +452,6 @@ the go-live mail, docs/charging.md) and the date line ("Stand ...").
 ## Keeping worker.js in step
 
 `scripts/deploy.sh` copies `worker.js` to `/opt/api/worker.js` on the VPS after every deploy when its hash differs, and
-restarts `api-relay` (over SSH to `API_HOST`, default `vps-xxl`). Without SSH it only warns. `API_SYNC=off` skips it.
+restarts `api-relay` (over SSH to `API_HOST`, configured in `.env`). Without SSH it only warns. `API_SYNC=off` skips it.
 Install the relay modules and service file above separately when they change. For natural hazards, update the unit
 and reload systemd so Deno can reach the new hosts, then restart the relay.

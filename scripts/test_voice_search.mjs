@@ -312,8 +312,9 @@ for (const c of cases) {
     await pg.waitForTimeout(600);
     return true;
   };
+  const asrAudio = process.env.ASR_AUDIO_DIR || `${process.env.HOME || "."}/.local/share/tiny-maps/asr/audio`;
   // the goal: "Schwedenplatz", tapped in the heard list
-  let r = await heard("#goalMic", "/mnt/linux-data/tiny-maps-asr/audio/set/d01-de-f.wav");
+  let r = await heard("#goalMic", `${asrAudio}/set/d01-de-f.wav`);
   if (!r.note || !r.rows.some((x) => /^Schwedenplatz/.test(x)) || r.search) errs.push("planner goal: " + JSON.stringify(r));
   else if (!(await pick("^Schwedenplatz"))) errs.push("planner goal: no row to tap");
   const goal = await F("#goalInput");
@@ -321,18 +322,18 @@ for (const c of cases) {
   step(`planner goal: heard ${JSON.stringify(r.note)}, rows ${JSON.stringify(r.rows.slice(0, 3))}, goal now "${goal}"`);
   // the start: nothing heard, the field as it was
   await pg.evaluate(() => { document.getElementById("startInput").value = "Karlsplatz"; });
-  r = await heard("#startMic", "/mnt/linux-data/tiny-maps-asr/audio/heldout/neg00-silence.wav");
+  r = await heard("#startMic", `${asrAudio}/heldout/neg00-silence.wav`);
   const kept = await F("#startInput");
   if (kept !== "Karlsplatz" || !/Nichts gehört/.test(r.panel)) errs.push("planner start, nothing heard: " + JSON.stringify({ kept, ...r }));
   step(`planner start, silence: "${r.panel.slice(0, 40)}", field "${kept}"`);
   // the start: "Billa in der Nähe", a row of the list sets the start
-  r = await heard("#startMic", "/mnt/linux-data/tiny-maps-asr/audio/set/d26-de-f.wav");
+  r = await heard("#startMic", `${asrAudio}/set/d26-de-f.wav`);
   if (!r.rows.some((x) => /Billa/.test(x)) || !(await pick("Billa"))) errs.push("planner start: " + JSON.stringify(r));
   const start = await F("#startInput");
   if (!/Billa/.test(start || "")) errs.push("planner start not set: " + start);
   step(`planner start: rows ${JSON.stringify(r.rows.slice(0, 2))}, start now "${start}"`);
   // the other field's microphone while one listens: the first ends, its field as it was
-  clips = [fs.readFileSync("/mnt/linux-data/tiny-maps-asr/audio/heldout/neg00-silence.wav")];
+  clips = [fs.readFileSync(`${asrAudio}/heldout/neg00-silence.wav`)];
   await pg.evaluate(() => { window.__micN = -1; });
   await pg.click("#goalMic");
   await pg.waitForFunction(() => document.getElementById("goalMic").classList.contains("is-live"), null, { timeout: 15000 }).catch(() => {});
