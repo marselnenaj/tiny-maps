@@ -81,7 +81,7 @@ fi
 # (only for a deploy that does not touch the site's code, and never by the timer)
 if [ "${SMOKE:-}" != "off" ]; then
   DENO="${DENO:-deno}"
-  PW="${PLAYWRIGHT_CORE:-./node_modules/playwright-core/index.mjs}"
+  PW="${PLAYWRIGHT_CORE:-$PWD/node_modules/playwright-core/index.mjs}"
   SMOKE_PORT="${SMOKE_PORT:-9799}"
   DENO_DIR="${DENO_DIR:-$HOME/.cache/deno}" NO_BROWSER=1 AIR=off API=off PORT="$SMOKE_PORT" "$DENO" run -A local/serve.mjs >/dev/null 2>&1 &
   SMOKE_PID=$!
