@@ -37,7 +37,7 @@ dependencies {
     implementation("androidx.webkit:webkit:1.18.0")
     // the ride engine's test runs on the computer, with the fixtures the iOS app's test reads too
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20250517")
+    testImplementation("org.json:json:20261213")
 }
 
 // the ride engine's test reads the rides both apps share: a change to them runs it again
