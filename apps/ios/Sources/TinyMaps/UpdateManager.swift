@@ -82,6 +82,11 @@ final class UpdateManager {
 
     func launchView() -> FileView {
         let v = core.switchOn()
+        // Arm the trial rollback clock immediately so an update failing before didCommit still rolls back.
+        stopTrialClock()
+        trialSpent = 0
+        trialArmed = core.onTrial
+        runTrialClock()
         // (every launch says what it serves: the update's stamp, or the bundle's)
         tmLog("tiny maps update: serving %@ (bundle %@)%@", v.stamp ?? "the bundle", core.bundleStamp, core.onTrial ? ", on trial" : "")
         return v
@@ -125,6 +130,18 @@ final class UpdateManager {
         guard core.onTrial else { return }
         core.confirm()
         tmLog("tiny maps update: %@ confirmed, the map was ready", core.state.active ?? "?")
+    }
+
+    func pageFailed(_ error: any Error) {
+        guard core.onTrial else { return }
+        let ns = error as NSError
+        if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return }
+        stopTrialClock()
+        trialArmed = false
+        let stamp = core.state.active ?? "?"
+        guard let v = core.rollBack() else { return }
+        tmLog("tiny maps update: rolled back from %@ after navigation error (%@)", stamp, error.localizedDescription)
+        if let m = manifest(v) { apply?(v, m) }
     }
 
     private func runTrialClock() {

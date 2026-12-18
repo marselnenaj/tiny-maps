@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Wien, Karte</title>
-<meta name="description" content="Ganz Wien als Karte im Videospiel-Look: 20.000 Blips von Kaffeehäusern über Heurige bis zu Würstelständen, 3D-Häuser, eine Minimap und Routen über echte Straßen. Eine Karte aus OpenStreetMap.">
+<meta name="description" content="Ganz Wien als 3D-Karte: über 22.000 Orte vom Kaffeehaus bis zum Heurigen, Live-Öffis, Minimap und Routen über echte Straßen. Eine Karte aus OpenStreetMap.">
 <meta name="color-scheme" content="only light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,7 +17,7 @@
 <link rel="manifest" href="/site.webmanifest">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Wien, Karte">
-<meta property="og:description" content="Ganz Wien als Karte im Videospiel-Look: 22.000 Blips vom Würstelstand bis zum Heurigen, 3D-Häuser, Minimap und Routen über echte Straßen. Eine Karte aus OpenStreetMap.">
+<meta property="og:description" content="Ganz Wien als 3D-Karte: über 22.000 Orte vom Würstelstand bis zum Heurigen, Live-Öffis, Minimap und Routen über echte Straßen. Eine Karte aus OpenStreetMap.">
 <meta property="og:url" content="https://vienna.nenaj.at/">
 <meta property="og:image" content="https://vienna.nenaj.at/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -209,7 +209,7 @@
           <p class="set-note" id="noteLookSpiel">Klare Formen wie im Videospiel. Lädt wenig Daten.</p>
           <p class="set-note" id="noteLook">Das Luftbild von basemap.at, bemalt wie ein Modell. Lädt mehr Daten.</p>
           <p class="set-note" id="noteLookReal" hidden>Das echte Luftbild mit Sonne, Dunst und Bäumen, beim Mitfliegen mit Gelände. Am schönsten beim Mitfahren und Mitfliegen. Lädt mehr Daten.</p>
-          <p class="set-note" id="noteLookGelaende" hidden>Topografische Geländekarte mit Höhenstufen, Reliefschummerung und 3D-Bergen aus freien Höhendaten.</p>
+          <p class="set-note" id="noteLookGelaende" hidden>Berge, Täler und Höhen deutlich sichtbar in 3D.</p>
           <p class="set-note" id="noteLookWorld" hidden>Miniatur malt die ganze Welt aus Satellitenbildern, Länder mit freien Luftbildern ganz scharf. Anderswo kehrt ganz nah der Spiel-Look zurück.</p>
           <p class="set-note" id="noteLookVektor" hidden>Leuchtende Linien auf Schwarz, alles Bewegte in Bernstein. Lädt wenig Daten.</p>
           <p class="set-note" id="noteLookPergament" hidden>Als handkolorierter Plan, die Route rot gestrichelt. Lädt wenig Daten.</p>
@@ -223,20 +223,20 @@
         <label class="set-row" id="rowRadar"><span>Radarstandorte</span><input type="checkbox" id="setRadar" class="switch" aria-describedby="noteRadar"></label>
         <p class="set-note" id="noteRadar">Fixe Standorte aus OpenStreetMap, ohne Gewähr und ohne Ton.</p>
         <label class="set-row" id="rowWarn"><span>Unwetterwarnungen</span><input type="checkbox" id="setWarn" class="switch" aria-describedby="noteWarn"></label>
-        <p class="set-note" id="noteWarn">Offizielle Warnungen von GeoSphere Austria, DWD, MET Norway, SMHI, NOAA/NWS und Environment Canada, auch als Hinweis auf deiner Route.</p>
+        <p class="set-note" id="noteWarn">Offizielle Unwetterwarnungen der Wetterdienste, auch als Hinweis auf deiner Route.</p>
         <label class="set-row" id="rowHazards"><span>Naturgefahren</span><input type="checkbox" id="setHazards" class="switch" aria-describedby="noteHazards"></label>
         <p class="set-note" id="noteHazards">Erdbeben und Erdrutsche sowie regionale Warnungen vor Tsunamis, Vulkanen, Lawinen und Erdrutschen.</p>
         <label class="set-row" id="rowPegel"><span>Pegelstände</span><input type="checkbox" id="setPegel" class="switch" aria-describedby="notePegel"></label>
-        <p class="set-note" id="notePegel">Messstellen an Flüssen von eHYD. Erhöhte Wasserstände von weit draußen, die übrigen aus der Nähe.</p>
+        <p class="set-note" id="notePegel">Aktuelle Wasserstände an Flüssen in Österreich. Hochwasser siehst du schon von weit draußen.</p>
         <!-- the events' layer (site/events.mjs, docs/events.md) -->
         <label class="set-row" id="rowEvents"><span>Events</span><input type="checkbox" id="setEvents" class="switch" aria-describedby="noteEvents"></label>
         <p class="set-note" id="noteEvents">Märkte, Feste und große Termine, nur solange sie laufen oder bald beginnen.</p>
         <div class="set-row" id="rowFavs"><span class="set-lab"><label for="setFavs">Favoriten auf der Karte</label> <button class="set-info" type="button" aria-expanded="false" aria-controls="noteFavs" aria-label="Mehr dazu" title="Mehr dazu"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 9v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="6.2" r="1.1" fill="currentColor"/></svg></button></span><input type="checkbox" id="setFavs" class="switch" aria-describedby="noteFavs"></div>
         <p class="set-note" id="noteFavs" hidden>Deine Favoriten bleiben nur auf diesem Gerät, in diesem Browser. Nichts davon geht an einen Server.</p>
         <div class="set-row" id="rowBauten"><span class="set-lab"><label for="setBauten">Detaillierte Gebäude in Wien</label> <button class="set-info" type="button" aria-expanded="false" aria-controls="noteBauten" aria-label="Mehr dazu" title="Mehr dazu"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 9v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="6.2" r="1.1" fill="currentColor"/></svg></button></span><input type="checkbox" id="setBauten" class="switch" aria-describedby="noteBauten"></div>
-        <p class="set-note" id="noteBauten" hidden><span>Das Baukörpermodell der Stadt Wien: jeder Gebäudeteil mit seiner echten Höhe. Lädt beim Heranzoomen mehr Daten.</span> <span>Dazu die Bögen der U-Bahn am Gürtel, mit den Zügen darauf.</span></p>
-        <label class="set-row" id="rowAA"><span>Kantenglättung</span><input type="checkbox" id="setAA" class="switch" aria-describedby="noteAA"></label>
-        <p class="set-note" id="noteAA">Etwas mehr Arbeit für den Grafikchip, Handys können wärmer werden.</p>
+        <p class="set-note" id="noteBauten" hidden><span>Gebäude in Wien mit ihren echten Dachformen und Höhen. Lädt beim Heranzoomen mehr Daten.</span> <span>Dazu die Bögen der U-Bahn am Gürtel, mit den Zügen darauf.</span></p>
+        <label class="set-row" id="rowAA"><span>Glattere Kanten</span><input type="checkbox" id="setAA" class="switch" aria-describedby="noteAA"></label>
+        <p class="set-note" id="noteAA">Braucht etwas mehr Akku, Handys können wärmer werden.</p>
         <p class="set-reload" id="aaReload" hidden><span>Gilt nach dem Neuladen.</span> <button type="button" id="aaReloadBtn">Neu laden</button></p>
         <div class="set-row set-seg" id="rowOrbit"><span id="lblOrbit">Kreisen</span><select id="setOrbit" aria-labelledby="lblOrbit"><option value="slow">Langsam</option><option value="normal">Normal</option><option value="fast">Schnell</option></select></div>
         <!-- what's new after an update (site/neu.mjs, docs/whats-new.md) -->
@@ -271,7 +271,7 @@
         <label class="set-row" id="rowVehicles"><span>Öffis auf der Karte</span><input type="checkbox" id="setVehicles" class="switch"></label>
         <label class="set-row" id="rowTrains"><span>Züge auf der Karte</span><input type="checkbox" id="setTrains" class="switch"></label>
         <label class="set-row" id="rowAircraft" hidden><span>Flugzeuge auf der Karte</span><input type="checkbox" id="setAircraft" class="switch"></label>
-        <div class="set-row set-seg" id="rowFps"><span id="lblFps">Bewegung der Öffis</span><select id="setFps" aria-labelledby="lblFps"><option value="eco">Sparsam</option><option value="30">Flüssig</option><option value="60">60 fps</option></select></div>
+        <div class="set-row set-seg" id="rowFps"><span id="lblFps">Bewegung der Öffis</span><select id="setFps" aria-labelledby="lblFps"><option value="eco">Sparsam</option><option value="30">Flüssig</option><option value="60">Sehr flüssig</option></select></div>
         <div class="set-row set-seg" id="rowCool"><span id="lblCool">Hitzeschutz</span><select id="setCool" aria-labelledby="lblCool"><option value="auto">Automatisch</option><option value="late">Nach 30 Min.</option><option value="off">Aus</option></select></div>
       </div>
     </details>
@@ -298,7 +298,7 @@
       <div class="set-gb">
         <p class="set-note">Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.</p>
         <label class="set-row" id="rowSysVoice"><span>iPhone-Stimme verwenden</span><input type="checkbox" id="setSysVoice" class="switch" aria-describedby="noteSysVoice"></label>
-        <p class="set-note" id="noteSysVoice">Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.</p>
+        <p class="set-note" id="noteSysVoice">Statt der eigenen Stimme von tiny maps spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.</p>
         <button class="set-row set-link" id="rowSiri" type="button"><span>Siri und Kurzbefehle</span><svg viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         <button class="set-row set-link" id="rowNavApp" type="button" hidden><span>Als Navigations-App</span><svg viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       </div>

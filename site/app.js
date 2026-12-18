@@ -2127,12 +2127,12 @@ async function updateRoute() {
     const local = route(from, wp.pos);
     if (local && local.snapA <= 60 && local.snapB <= 60) { r = { ...local, profile: "car", walk: [], tags: {}, elev: null }; routes = [r]; }
   }
-  if (seq !== carSeq || waypoint !== wp) return;
+  if (seq !== carSeq || waypoint !== wp || nav.on) return;
   routeAlts = routes;
   routeAltSel = 0;
   setRoute(r || null);
   // (the line about roadworks on the way comes with the route when it is quick: the sheet moves once, not twice)
-  if (r) { await Promise.race([worksReady, new Promise((ok) => setTimeout(ok, 400))]); if (seq !== carSeq || waypoint !== wp) return; }
+  if (r) { await Promise.race([worksReady, new Promise((ok) => setTimeout(ok, 400))]); if (seq !== carSeq || waypoint !== wp || nav.on) return; }
   // (the answer is in: an Öffi list and its legs from before go now, in the frame the new route stands)
   parkTripLegs();
   if ($("tripLegs")) $("tripLegs").hidden = true;
@@ -3827,8 +3827,8 @@ function voiceCommands() {
       asr: hears ? () => voiceSearch().then(({ api }) => api) : null,
       say: (text) => speakThen(String(text || "").replace(/\s+([.,?])/g, "$1")), hold: voiceHold,
       unlock: () => { if (voice.on) { unlockAudio(); loadVoice(); } },
-      // (in the app without a spotter of its own there is one microphone: the wake word lets go of it for a command)
-      onOpen: () => { navMenu(false); if (window.__tinymaps?.mic && !window.__tinymaps?.kws) wakeMod?.stop(); }, quiet: voiceQuiet, onStyle: () => { if (nav.on) navFit(true); },
+      // (stop wake word in ALL environments before opening voice commands so two mic streams never collide)
+      onOpen: () => { navMenu(false); if (!window.__tinymaps?.kws) wakeMod?.stop(); }, quiet: voiceQuiet, onStyle: () => { if (nav.on) navFit(true); },
       onClose: () => { if (nav.on && localStorage.getItem("tv-wake") === "on" && wakeMod && !wakeMod.on) wakeWord(true); },
       nav: { eta: navEta, where: navWhere, repeat: navRepeat, end: () => stopNav(), setVoice, volume: voiceVolume,
         // (the share button may be folded into "Mehr": the menu then opens at the microphone)
@@ -3868,8 +3868,8 @@ function wakeSetup() {
     onHit: (score) => {
       if (!nav.on || !voiceCmd || voiceCmd.open) return;
       document.body.dataset.wakeHits = String(Number(document.body.dataset.wakeHits || 0) + 1);
-      // (in the app without a spotter of its own there is one microphone: the wake word lets go of it for the command)
-      if (window.__tinymaps?.mic && !window.__tinymaps?.kws) wakeMod.stop();
+      // (stop wake word in ALL environments before opening voice commands so two mic streams never collide)
+      if (!window.__tinymaps?.kws) wakeMod.stop();
       try { const c = voice.ctx; if (c && c.state === "running") { const d = c.createBufferSource(); d.buffer = chime(c); d.connect(c.destination); d.start(); } } catch {}
       voiceCmd.wake(true);
     } }))).catch((err) => { wakeLoad = null; throw err; });
@@ -3880,14 +3880,16 @@ async function wakeWord(on) {
   // (only when switched on in the settings: the map never offers it by itself)
   if (localStorage.getItem("tv-wake") !== "on") return;
   const w = await wakeSetup().catch(() => null);
-  if (!w || w.on || !(await w.available())) return;
+  if (!w || w.on || !nav.on || document.hidden || localStorage.getItem("tv-wake") !== "on") return;
+  if (!(await w.available())) return;
+  if (!nav.on || document.hidden || localStorage.getItem("tv-wake") !== "on") return;
   w.start().catch((err) => {
     console.warn("wake word", err);
     if (err?.name === "NotAllowedError" || err?.name === "SecurityError") flash(tr("Das Mikrofon ist für diese Seite gesperrt."));
   });
 }
 // (in the background the microphone is shut; back in front it opens again)
-document.addEventListener("visibilitychange", () => { if (document.hidden) wakeMod?.stop(); else if (nav.on && localStorage.getItem("tv-wake") === "on") wakeWord(true); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { wakeMod?.stop(); gpsWarm(false); } else if (nav.on && localStorage.getItem("tv-wake") === "on") wakeWord(true); });
 function chargeBlips() {
   if (!chargeBase() || WORLD) return;
   const on = !!shown?.has("laden");
@@ -9179,7 +9181,7 @@ if (typeof ResizeObserver !== "undefined") {
   if (wm) segRO.observe(wm);
 }
 for (const b of modeBox.querySelectorAll("button")) b.addEventListener("click", () => {
-  if (waypoint) tripBusy(true);   // (before the row of buttons changes: the sheet moves once, with the answer)
+  if (waypoint && !nav.on) tripBusy(true);   // (before the row of buttons changes: the sheet moves once, with the answer)
   tripMode = b.dataset.mode;
   linkParam("mit", tripMode === "auto" ? null : tripMode);
   for (const x of modeBox.querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
@@ -12139,9 +12141,11 @@ const modeName = () => modeLabel(tripMode);
 // how close the camera is while you go: further out the faster you drive
 const navZoom = () => (navView.v === "route" ? routeFit()?.z ?? 15 : (nav.profile === "car" ? Math.max(15, 17 - Math.min(2, speedo.kmh / 40)) : nav.profile === "bike" ? 16.8 : 17.6) + viewAim().dz);
 const goalName = () => waypoint?.name || $("goalInput").value.trim() || tr("Ziel");
+let navRouteSeq = 0;
 async function navRoute() {
+  const seq = ++navRouteSeq;
   const r = await apiFetch(`/api/route?profile=${navProfile()}&steps=1&from=${fmtCoord(player.pos)}&to=${fmtCoord(waypoint.pos)}${viaQuery()}${SCOPE}${accessQuery(navProfile())}${optsQuery(navProfile())}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
-  if (!r?.line?.length || !nav.on) return false;
+  if (seq !== navRouteSeq || !r?.line?.length || !nav.on) return false;
   nav.route = r; nav.steps = r.steps || []; nav.moves = null; nav.joined = false; nav.next = null; nav.done = undefined;
   nav.cum = [0];
   for (let i = 1; i < r.line.length; i++) nav.cum.push(nav.cum[i - 1] + dist(r.line[i - 1][0], r.line[i - 1][1], r.line[i][0], r.line[i][1]));
@@ -12773,21 +12777,23 @@ function navWarmTiles() {
     }
   } catch { /* the map is still starting */ }
 }
+let warmTimer = 0;
 function gpsWarm(on) {
-  if (on && voice.on && HAS_VOICE) try { voice.ctx ??= new (window.AudioContext || window.webkitAudioContext)(); } catch {}
+  if (on && voice.on && HAS_VOICE && !APP) try { voice.ctx ??= new (window.AudioContext || window.webkitAudioContext)(); } catch {}
   if (on && !warm && player.pos && !nav.on) {
     navWarmTiles();
     warmUntil = Date.now() + 3 * 60000;
+    clearTimeout(warmTimer); warmTimer = setTimeout(() => gpsWarm(false), 3 * 60000);
     warm = navigator.geolocation.watchPosition((p) => {
       if (Date.now() > warmUntil || nav.on) { gpsWarm(false); return; }
       exploredFix(p);
       const q = [p.coords.longitude, p.coords.latitude];
       if (p.coords.accuracy <= 50 && inside(q) && !startPick) { player.pos = q; showPlayer(); warmLast = { at: Date.now(), acc: p.coords.accuracy }; }
     }, () => gpsWarm(false), { enableHighAccuracy: true, maximumAge: 5000 });
-  } else if (!on && warm) { navigator.geolocation.clearWatch(warm); warm = 0; }
+  } else if (!on) { clearTimeout(warmTimer); warmTimer = 0; if (warm) { navigator.geolocation.clearWatch(warm); warm = 0; } }
 }
 async function startNav() {
-  if (!waypoint) return;
+  if (!waypoint || nav.on) return;
   closeTake();
   // (the first navigation on this device: the notice first, the navigation from its "Verstanden")
   if (!navNoticeOk()) { navNotice(() => startNav()); return; }
@@ -12830,7 +12836,11 @@ async function startNav() {
   if (player.pos) navOrigin(player.pos, ready);
   clearInterval(nav.clock); nav.clock = setInterval(navClock, 1000);
   navLoop();
-  try { nav.lock = await navigator.wakeLock?.request("screen"); nav.lock?.addEventListener("release", () => { nav.lock = null; }); } catch {}
+  try {
+    const lock = await navigator.wakeLock?.request("screen");
+    if (!nav.on) { lock?.release().catch(() => {}); }
+    else if (lock) { nav.lock = lock; lock.addEventListener("release", () => { nav.lock = null; }); }
+  } catch {}
 }
 // while navigating the houses stand lower, so the road ahead is not hidden behind them from the camera behind you:
 // up to 20 m at a third of their height, rising to their full height at 60 m (towers and landmarks stay as they
@@ -13497,7 +13507,10 @@ function speak(text, force, cue = false, done = null) {
   // (in the app the app says it, in turn with its own announcements, also with the screen locked: the page renders
   // the sentence with its voice when it has it, else the phone speaks the text; see playQueue)
   // the audio is unlocked inside the tap that starts a navigation (iOS plays nothing otherwise)
-  try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume(); } catch {}
+  if (!APP) {
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+    try { voice.ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (voice.ctx.state === "suspended") voice.ctx.resume(); } catch {}
+  }
   // (done: told when the sentence is over, or was dropped; set here, as the queue may take the sentence at once)
   voice.queue.push({ text, t: Date.now(), chime: cue, done });
   if (!voice.engine && !appSystemVoice()) { loadVoice(); return; }
@@ -13545,7 +13558,7 @@ function chime(ctx) {
   chimeBuf = ctx.createBuffer(1, len, rate); chimeBuf.copyToChannel(d, 0);
   return chimeBuf;
 }
-function stopVoice() { for (const it of voice.queue) it.done?.(false); voice.queue = []; voice.gen = (voice.gen || 0) + 1; try { voice.src?.stop(); } catch {} }
+function stopVoice() { for (const it of voice.queue) it.done?.(false); voice.queue = []; voice.until = 0; voice.gen = (voice.gen || 0) + 1; try { voice.src?.stop(); } catch {} }
 async function playQueue() {
   // (in the iOS app the sound goes through the app: WebKit's audio on the app's own address is not to be relied on,
   // and the app ducks the music around each sentence. Without the voice the phone's speech says the text)
@@ -14090,7 +14103,7 @@ function appNavRoute(r) {
     appNav.acked = false;
     setTimeout(() => { if (appNav.on && appNav.gen === gen && !appNav.acked) { appNav.on = false; console.warn("the app did not take the navigation"); } }, 3000);
     if (!voice.on) APP.post({ op: "nav.voice", on: false });
-  } else APP.post({ op: "nav.route", route: appNavRouteOf(r) });
+  } else APP.post({ op: "nav.route", route: appNavRouteOf(r), profile: navProfile(), goal: waypoint?.pos, name: waypoint?.name || "" });
 }
 function appNavStop(arrived = false) {
   if (!appNav?.on) return;
@@ -14467,7 +14480,7 @@ function syncLayersPop() {
   $("lpHazards")?.setAttribute("aria-pressed", String(hazardsOn()));
   $("lpVeh")?.setAttribute("aria-pressed", String(!!$("setVehicles")?.checked));
   $("lpRentals")?.setAttribute("aria-pressed", String(rentalsOn()));
-  $("lpAir")?.setAttribute("aria-pressed", String(!!$("setAir")?.checked));
+  $("lpAir")?.setAttribute("aria-pressed", String(!!$("setAircraft")?.checked));
 }
 function toggleLayersPop(force) {
   const pop = $("layersPop"), btn = $("layersBtn");
@@ -14478,7 +14491,7 @@ function toggleLayersPop(force) {
   if (open) syncLayersPop();
 }
 $("layersBtn")?.addEventListener("click", (e) => { e.stopPropagation(); toggleLayersPop(); });
-$("lpAllLooks")?.addEventListener("click", () => { toggleLayersPop(false); $("settingsBtn")?.click(); if ($("grpMap")) $("grpMap").open = true; });
+$("lpAllLooks")?.addEventListener("click", () => { toggleLayersPop(false); if ($("settings")?.hidden) $("settingsBtn")?.click(); if ($("grpMap")) $("grpMap").open = true; });
 for (const b of document.querySelectorAll("#lpLooks .lp-lk")) {
   b.addEventListener("click", () => {
     const v = b.dataset.look;
@@ -14517,12 +14530,12 @@ $("lpRentals")?.addEventListener("click", () => {
   syncRentals();
   syncLayersPop();
 });
-$("lpAir")?.addEventListener("click", () => { $("setAir")?.click(); syncLayersPop(); });
+$("lpAir")?.addEventListener("click", () => { $("setAircraft")?.click(); syncLayersPop(); });
 addEventListener("pointerdown", (e) => {
   const pop = $("layersPop");
   if (pop && !pop.hidden && !pop.contains(e.target) && e.target !== $("layersBtn") && !$("layersBtn")?.contains(e.target)) toggleLayersPop(false);
 }, true);
-addEventListener("keydown", (e) => { if (e.key === "Escape" && $("layersPop") && !$("layersPop").hidden) toggleLayersPop(false); });
+addEventListener("keydown", (e) => { if (e.key === "Escape" && $("layersPop") && !$("layersPop").hidden) { e.stopImmediatePropagation(); toggleLayersPop(false); } });
 const initLayersPop = () => { if (terrain3d || lookChosen() === "aufbau") applyTerrain3d(); syncLayersPop(); if (rentalsOn()) syncRentals(); syncWorldVehicles(); };
 if (map.getLayer("block")) initLayersPop(); else map.once("load", initLayersPop);
 applyLook();

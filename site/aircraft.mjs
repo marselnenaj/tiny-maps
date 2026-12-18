@@ -2191,18 +2191,20 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   schedule(0);
 
   // a tap: the nearest aircraft (its model or its badge) within a finger's width
-  function nearest(point) {
+  function nearest(point, { allowCluster = false } = {}) {
     if (!on || !drawn.length) return null;
     const reach = matchMedia("(pointer: coarse)").matches ? 28 : 18;
     const W = map.getCanvas().clientWidth, H = map.getCanvas().clientHeight;
-    // (a "+3" beside a badge: in on the crowd, until there is room for each of their badges)
-    for (const g of groups) {
-      const r = g.rect;
-      if (!r || point.x < r[0] || point.x > r[2] || point.y < r[1] || point.y > r[3]) continue;
-      const all = [g.d, ...g.more].map((d) => [d.p.pose.lon, d.p.pose.lat]);
-      const b = all.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [180, 90, -180, -90]);
-      map.fitBounds(b, { padding: 120, maxZoom: Math.max(17, map.getZoom() + 1), duration: 700 });
-      return true;
+    // (a "+3" beside a badge: only on explicit tap/click, never on mouse hover!)
+    if (allowCluster) {
+      for (const g of groups) {
+        const r = g.rect;
+        if (!r || point.x < r[0] || point.x > r[2] || point.y < r[1] || point.y > r[3]) continue;
+        const all = [g.d, ...g.more].map((d) => [d.p.pose.lon, d.p.pose.lat]);
+        const b = all.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [180, 90, -180, -90]);
+        map.fitBounds(b, { padding: 120, maxZoom: Math.max(17, map.getZoom() + 1), duration: 700 });
+        return { clustered: true };
+      }
     }
     let best = null, bd = reach;
     for (const d of drawn) {
@@ -2214,8 +2216,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     return best;
   }
   function hit(point) {
-    const best = nearest(point);
-    if (best) onTap(best.hex);
+    const best = nearest(point, { allowCluster: true });
+    if (best?.hex) onTap(best.hex);
     return !!best;
   }
   // the pointer resting on an aircraft (a mouse, not a finger): its details asked for ahead of a click
@@ -2225,7 +2227,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     if (now - hoverAt < 150) return;
     hoverAt = now;
     const p = nearest(e.point);
-    if (p && p.hex !== hovered) onHover(p.hex);
+    if (p?.hex && p.hex !== hovered) onHover(p.hex);
     hovered = p?.hex ?? null;
   });
   function get(hex) {

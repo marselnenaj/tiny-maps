@@ -1658,8 +1658,9 @@ export function createRelay(opts = {}) {
   const pruneLoop = setInterval(prune, 10000);
   Deno.unrefTimer?.(pruneLoop);
   async function reply(req, body, maxAge, status = 200) {
-    const headers = { "Content-Type": "application/json", "Cache-Control": `public, max-age=${maxAge}`, "X-Content-Type-Options": "nosniff",
-      "Cross-Origin-Resource-Policy": "cross-origin", ...cors(req) };
+    const cache = status >= 400 || !maxAge ? "no-store" : `public, max-age=${maxAge}`;
+    const headers = { "Content-Type": "application/json", "Cache-Control": cache, "X-Content-Type-Options": "nosniff",
+      "Cross-Origin-Resource-Policy": "cross-origin", ...cors(req), "Vary": "Origin, Accept-Encoding" };
     if (req.method === "HEAD") return new Response(null, { status, headers });
     const gz = /\bgzip\b/.test(req.headers.get("Accept-Encoding") || "");
     let data = new TextEncoder().encode(typeof body === "string" ? body : JSON.stringify(body));
@@ -2084,9 +2085,10 @@ export function createRelay(opts = {}) {
       const had = traces.get(hex);
       if (!(had && clock() - had.at < 600000) && !spend(ip, "trace", 40)) return reply(req, { hex, legs: null, unavailable: "budget" }, 0);
       const res = await traceOf(hex);
-      if (url.searchParams.get("paths") === "1" || !res) return reply(req, res, 60);
+      const ttl = res && !res.unavailable ? 60 : 0;
+      if (url.searchParams.get("paths") === "1" || !res) return reply(req, res, ttl);
       const { day: _d, last: _l, r: _r, t: _t, desc: _x, ...old } = res;
-      return reply(req, old, 60);
+      return reply(req, old, ttl);
     }
     if (path === "/health") {
       const now = clock(), wanted = [...wantedAt].filter(([id, t]) => now - t < 60000 && !id.startsWith("g")).map(([id]) => id);

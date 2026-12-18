@@ -430,15 +430,17 @@ export function startLandmarks(map, maplibregl, { index, file, sources, beforeId
     realLift: true,
     onAdd(_, g) {
       gl = g;
+      for (const e of items) for (const k of ["gFar", "gNear", "gLo"]) e[k] = null;
       const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s)); return s; };
-      const p = gl.createProgram();
-      gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p);
+      const p = gl.createProgram(), vs = sh(gl.VERTEX_SHADER, VS), fs = sh(gl.FRAGMENT_SHADER, FS);
+      gl.attachShader(p, vs); gl.attachShader(p, fs); gl.linkProgram(p);
+      gl.deleteShader(vs); gl.deleteShader(fs);
       prog = { p, a_pos: gl.getAttribLocation(p, "a_pos"), a_mat: gl.getAttribLocation(p, "a_mat") };
       for (const u of ["u_matrix", "u_m", "u_q", "u_pal", "u_light", "u_sign", "u_win", "u_rows", "u_key", "u_tint", "u_spiel", "u_alpha", "u_tone", "u_real", "u_sun", "u_lightCol", "u_amb", "u_fog", "u_night", "u_cam", "u_modern", "u_drape", "u_box", "u_lift", "u_floor"]) prog[u] = gl.getUniformLocation(p, u);
     },
     onRemove() {
-      for (const e of items) for (const k of ["gFar", "gNear", "gLo"]) if (e[k]) { gl.deleteVertexArray(e[k].vao); e[k].bufs.forEach((b) => gl.deleteBuffer(b)); }
-      if (prog) gl.deleteProgram(prog.p);
+      for (const e of items) for (const k of ["gFar", "gNear", "gLo"]) if (e[k]) { gl.deleteVertexArray(e[k].vao); e[k].bufs.forEach((b) => gl.deleteBuffer(b)); e[k] = null; }
+      if (prog) { gl.deleteProgram(prog.p); prog = null; }
     },
     render(g, o) {
       const z = map.getZoom();
@@ -457,6 +459,7 @@ export function startLandmarks(map, maplibregl, { index, file, sources, beforeId
       if (alpha <= 0.01) return;
       gl.useProgram(prog.p);
       // (the map may leave culling, stencil or blending on from its own layers)
+      gl.enable(gl.BLEND);
       gl.bindVertexArray(null);
       gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
@@ -528,6 +531,7 @@ export function startLandmarks(map, maplibregl, { index, file, sources, beforeId
           drawOne(e);
         }
       }
+      gl.enable(gl.BLEND);
       gl.bindVertexArray(null);
     },
   };

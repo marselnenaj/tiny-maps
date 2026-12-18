@@ -167,13 +167,17 @@ export function setup(o) {
         ctx = new (self.AudioContext || self.webkitAudioContext)();
         o.unlock();
         const api = await o.asr();
+        if (mine !== run) return;
         own = await api.nativeOk().catch(() => false);
-        if (own && !(await api.native.prepare().catch(() => false))) { reply(T.failed, ""); return; }
+        if (mine !== run) return;
+        if (own && !(await api.native.prepare().catch(() => false))) { if (mine === run) reply(T.failed, ""); return; }
+        if (mine !== run) return;
         const need = own ? { bytes: 0 } : await api.missing();
+        if (mine !== run) return;
         if (need.bytes < 0) { reply(T.failed, ""); return; }
         if (need.bytes > 0) {
           // (the model is not on the device yet: the voice search's own question with the size, then a second tap)
-          ctx.close().catch(() => {}); ctx = null;
+          ctx?.close().catch(() => {}); ctx = null;
           if (fromWord) return;
           if (await api.ask(need.bytes, need.runtime)) reply(T.ready, "");
           return;
@@ -241,15 +245,16 @@ export function setup(o) {
     state("choice");
     open(head, list, hint && listen ? el("p", "vc-hint", hint) : null);
     if (!listen || !canHear) { const got = await tapped; pending = null; return got == null || mine !== run ? -1 : got; }
+    let chosen = false;
     const spoken = (async () => {
       o.hold(false);
       await o.say(said);
-      for (let tries = 0; tries < 2 && mine === run; tries++) {
+      for (let tries = 0; tries < 2 && mine === run && !chosen; tries++) {
         // (a moment for the room's echo of the voice to fade before the microphone opens)
         await new Promise((r) => setTimeout(r, 250));
-        if (mine !== run) return null;
+        if (mine !== run || chosen) return null;
         const rd = await hear({ noSpeech: 250, max: 350 }, head, hint);
-        if (mine !== run || rd == null) return null;
+        if (mine !== run || chosen || rd == null) return null;
         const n = rd.length ? read(rd) : -1;
         if (n >= 0) return n;
         if (n === -2 || (rd.length && P.parse(rd, o.lang)?.cmd === "cancel")) return -2;
@@ -259,6 +264,7 @@ export function setup(o) {
       return null;
     })();
     const got = await Promise.race([spoken, tapped]);
+    chosen = true;
     pending = null; rec?.cancel(); rec = null;
     if (mine !== run) return -1;
     if (got === -2 || got == null) {

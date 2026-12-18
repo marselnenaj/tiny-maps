@@ -73,6 +73,11 @@ export function hazards(ask, cache, log = () => {}, clock = Date.now) {
       const url = new URL(input);
       if (url.protocol !== "https:" || url.username || url.password || !hosts.includes(url.host)) throw new TypeError("invalid feed URL");
       if (!seconds) return request(url.href);
+      // Evict expired entries and enforce a hard cap so timestamped CAP notice IDs never leak memory indefinitely.
+      if (shared.size > 64) {
+        for (const [k, v] of shared) if (v.until <= now) shared.delete(k);
+        while (shared.size >= 256) shared.delete(shared.keys().next().value);
+      }
       let part = shared.get(url.href);
       if (!part || part.until <= now) {
         const p = request(url.href).catch(e => { if (shared.get(url.href)?.text === p) shared.delete(url.href); throw e; });

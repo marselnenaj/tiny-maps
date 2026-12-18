@@ -24,6 +24,25 @@ How to keep this file current:
   deploy.
 -->
 
+## 2026-12-18
+
+<!-- highlights
+de: Flughafen Wien-Schwechat (LOWW) als 3D-Modell mit Tower, Terminals, Fluggastbrücken, Hangars und Nachtbeleuchtung
+    en: Vienna International Airport (LOWW) in 3D with control tower, terminals, jetbridges, hangars and night lighting
+de: Baustellen weltweit und Naturgefahren (Erdbeben, Vulkane, Lawinen, Tsunamis) direkt als Kartenebenen
+    en: Worldwide roadworks and natural hazards (earthquakes, volcanoes, avalanches, tsunamis) directly on the map
+de: Zuverlässigere Sprachansagen auf dem iPhone (immer über Lautsprecher, stabiler nach Anrufen und bei „Hey Maps“) sowie viele Stabilitätsfixes
+    en: More reliable voice guidance on iPhone (always on loudspeaker, recovers cleanly after calls and with “Hey Maps”) plus stability fixes across web and relays
+-->
+
+Stability, audio and bug-fix pass across iOS, Android, web frontend, and relays, plus simpler wording in settings.
+
+**Fixes**
+- iPhone voice guidance now reliably plays over the loudspeaker (or connected Bluetooth/CarPlay) instead of falling back to the earpiece when using “Hey Maps” or voice search, and recovers cleanly after phone calls or Siri interruptions.
+- Fixed the Aircraft toggle in the Layers popover, stopped mouse hover over aircraft cluster badges from zooming the map, fixed 3D landmarks disappearing after WebGL context loss, and fixed navigation route/mic race conditions.
+- Fixed light-theme contrast on route weather warnings, roadworks timelines, inactive hazard icons, and disabled charger tabs, and simplified technical wording in settings.
+- Hardened backend relays (fixed hazard cache memory leak, derived aircraft history archive year dynamically past 2026, fixed `viaRelay` timeouts and station-photo 404 handling, added `Vary: Accept-Encoding`, and stopped caching per-IP 429/503 responses).
+
 ## 2026-12-13
 
 <!-- highlights
@@ -86,10 +105,10 @@ Over 120 live public transport cities worldwide, global live vehicles and bike s
 ## 2026-12-10
 
 <!-- highlights
-big de: Acht weitere Städte mit Live-Öffis: Amsterdam, Rom, Boston, Philadelphia, Denver, Seattle, Atlanta und Kuala Lumpur
+de: Acht weitere Städte mit Live-Öffis: Amsterdam, Rom, Boston, Philadelphia, Denver, Seattle, Atlanta und Kuala Lumpur
     en: Eight more cities with live public transport: Amsterdam, Rome, Boston, Philadelphia, Denver, Seattle, Atlanta and Kuala Lumpur
-de: Realistisch: neue 3D-Bäume mit Blatt-Shader, ruhige 2×-Fassaden mit sauberer Attika und atmosphärisch beleuchtete Wahrzeichen bei Tag und Nacht
-    en: Realistic: new 3D trees with leaf shaders, steady 2x facades with clean parapets, and atmospherically lit landmarks by day and night
+de: Realistisch: detailreichere 3D-Bäume, ruhigere Hausfassaden und stimmungsvoll beleuchtete Wahrzeichen bei Tag und Nacht
+    en: Realistic: richer 3D trees, steadier facades, and atmospheric landmark lighting by day and night
 big de: Fünf neue Kartenstile: Vektor, Pergament, Aufbau, Kartentisch und Pixel
     en: Five new map styles: Vector, Parchment, Builder, Map table and Pixel
 big de: Berlin: U-Bahn, S-Bahn, Tram und Bus fahren live auf der Karte, inklusive gelber Doppeldecker-Busse und Tunnel

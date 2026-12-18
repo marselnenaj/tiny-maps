@@ -197,7 +197,7 @@ def main():
             bits = line.split()
             if len(bits) >= 2 and bits[0].startswith("/") and bits[1].startswith("/") and not line.startswith("#"):
                 redirects.append((bits[0], bits[1]))
-    for f in ["sw.js", "_headers", "_redirects", "pwa-test.html", "move.html", "move.js"] + [f for f in os.listdir(www) if re.fullmatch(r"og(-[a-z]+)?\.jpg", f)]:
+    for f in ["sw.js", "_headers", "_redirects", "pwa-test.html", "move.html", "move.js"] + [f for f in os.listdir(www) if re.fullmatch(r"og(-[a-z0-9-]+)?\.jpg", f)]:
         if os.path.exists(os.path.join(www, f)):
             os.remove(os.path.join(www, f))
 

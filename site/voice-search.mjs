@@ -216,18 +216,23 @@ export function setup(o) {
       else if (started < 0 && n >= NS) finish("nothing");
       else if (n >= MX) finish("long");
     };
-    if (app) {
-      await app.start((block) => take(block));
-    } else if (ctx.audioWorklet && typeof AudioWorkletNode !== "undefined") {
-      await ctx.audioWorklet.addModule(new URL("./asr-capture.js" + Q, import.meta.url).href);
-      node = new AudioWorkletNode(ctx, "asr-capture");
-      node.port.onmessage = ({ data }) => take(data);
-      src.connect(node);
-    } else {
-      // (older Safari: no AudioWorklet)
-      node = ctx.createScriptProcessor(2048, 1, 1);
-      node.onaudioprocess = (e) => take(e.inputBuffer.getChannelData(0).slice(0));
-      src.connect(node); node.connect(ctx.destination);
+    try {
+      if (app) {
+        await app.start((block) => take(block));
+      } else if (ctx.audioWorklet && typeof AudioWorkletNode !== "undefined") {
+        await ctx.audioWorklet.addModule(new URL("./asr-capture.js" + Q, import.meta.url).href);
+        node = new AudioWorkletNode(ctx, "asr-capture");
+        node.port.onmessage = ({ data }) => take(data);
+        src.connect(node);
+      } else {
+        // (older Safari: no AudioWorklet)
+        node = ctx.createScriptProcessor(2048, 1, 1);
+        node.onaudioprocess = (e) => take(e.inputBuffer.getChannelData(0).slice(0));
+        src.connect(node); node.connect(ctx.destination);
+      }
+    } catch (err) {
+      finish("error");
+      throw err;
     }
     // (big: the search's or the planner's meter of 20 bars, else a small one: the follow-up's, the voice commands')
     const bars = opt.bars || [], tall = opt.big ? 56 : 20, off = 20 - bars.length;
@@ -298,14 +303,17 @@ export function setup(o) {
       try {
         // (loaded in this session already: no question, even if the files came before the service worker could keep them)
         const own = await nativeOk();
-        if (own && !(await native.prepare().catch(() => false))) { ctx.close(); say("error", t(19)); return; }
+        if (g.find.hidden) { ctx?.close().catch(() => {}); return; }
+        if (own && !(await native.prepare().catch(() => false))) { ctx?.close().catch(() => {}); say("error", t(19)); return; }
         const need = own || ready ? { bytes: 0 } : await missing();
-        if (need.bytes < 0) { ctx.close(); say("error", t(19)); return; }
+        if (g.find.hidden) { ctx?.close().catch(() => {}); return; }
+        if (need.bytes < 0) { ctx?.close().catch(() => {}); say("error", t(19)); return; }
         if (need.bytes > 0) {
-          ctx.close();
+          ctx?.close().catch(() => {});
           if (await ask(need.bytes, need.runtime, () => say("error", t(19)))) say("info", t(20));
           return;
         }
+        if (g.find.hidden) { ctx?.close().catch(() => {}); return; }
         const loading = own ? null : engine();
         // (the phone's recogniser is told the names near the map to expect, where it can use them: docs/apps.md; those
         // found when the search opened, never waited for)
@@ -458,13 +466,14 @@ export function setup(o) {
           mic.innerHTML = mode === "speaking" ? MIC_OFF : MIC;
           return box.querySelector(".vs-mini") ? [...box.querySelectorAll(".vs-mini i")] : null;
         };
+        let askDone = false;
         const flow = (async () => {
           draw("speaking");
           const eng = await g.talk.engine();
-          check();
+          check(); if (askDone) return {};
           if (!eng) throw new Error("no voice");
           const { audio, rate } = await eng.synthesize(question, 0);
-          check();
+          check(); if (askDone) return {};
           const ac = g.talk.audio();
           if (ac.state === "suspended") await ac.resume().catch(() => {});
           const buf = ac.createBuffer(1, audio.length, rate); buf.copyToChannel(audio instanceof Float32Array ? audio : Float32Array.from(audio), 0);
@@ -473,19 +482,32 @@ export function setup(o) {
           src = null;
           // (a moment for the room's echo of the voice to fade before the microphone opens)
           await new Promise((r) => setTimeout(r, 250));
-          check();
+          check(); if (askDone) return {};
           const bars = draw("listening");
+          const useOwn = await nativeOk();
+          if (askDone) return {};
+          if (useOwn) { native.begin(o.lang); nativeOpen = true; }
           rec = await listen(ctx, { keep: true, noSpeech: 200, max: 300, bars });
+          if (askDone) { rec.cancel(); rec = null; if (useOwn) { native.cancel(); nativeOpen = false; } return {}; }
           const r = await rec.done; rec = null;
-          check();
-          if (r.why === "cancel") throw ENDED;
-          if (!r.speech || r.speechFrames < 8) return { readings: [] };
+          check(); if (askDone) { if (useOwn) { native.cancel(); nativeOpen = false; } return {}; }
+          if (r.why === "cancel") { if (useOwn) { native.cancel(); nativeOpen = false; } throw ENDED; }
+          if (!r.speech || r.speechFrames < 8) { if (useOwn) { native.cancel(); nativeOpen = false; } return { readings: [] }; }
           g.find.dataset.vsTalk = "thinking"; box.className = "vs-talk is-thinking"; mic.classList.remove("is-live");
+          if (useOwn) {
+            const texts = await native.finish(); nativeOpen = false;
+            check(); if (askDone) return {};
+            const nbest = Array.isArray(texts) ? texts.filter(Boolean) : [];
+            o.log?.({ rec: r, res: { nbest, conf: [] }, found: null });
+            return { readings: nbest };
+          }
+          await engine();
           const res = await recognize(r.speech, 4);
           o.log?.({ rec: r, res, found: null });
           return { readings: (res.conf?.[0] ?? 0) < -1.25 ? [] : res.nbest };
         })();
         const got = await Promise.race([flow, tapped]);
+        askDone = true;
         pending = null;
         if (got.tap) { try { src?.stop(); } catch {} rec?.cancel(); flow.catch(() => {}); }
         if (got.tap === "end") throw ENDED;

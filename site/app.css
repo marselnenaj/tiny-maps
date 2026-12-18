@@ -932,7 +932,7 @@ body.taking .trip { display: none !important; }
 #app:has(#layersPop:not([hidden])) .neu-pill { display: none; }
 #lpTraffic[hidden] ~ #lpAir { grid-column: span 2; }
 #lpHazards { overflow-wrap: anywhere; letter-spacing: .03em; }
-#lpHazardList { line-height: 1.15; }
+#lpHazardList { line-height: 1.15; grid-column: 1 / -1; text-align: center; padding: 6px 0 2px; }
 .lp-head { display: flex; align-items: center; justify-content: space-between; font: 700 12px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
 .lp-all { border: 0; background: none; color: #FF85B8; font: 700 12px/1 var(--font-ui); letter-spacing: .07em; text-transform: uppercase; cursor: pointer; padding: 2px 0; }
 .lp-all:hover { text-decoration: underline; }

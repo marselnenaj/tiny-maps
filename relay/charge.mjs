@@ -401,7 +401,7 @@ export function createChargeRelay(opts = {}) {
   const allowed = (req) => { const o = req.headers.get("Origin"); return !!o && O.origins.includes(o) ? o : ""; };
   const cors = (req) => { const o = allowed(req); return o ? { "Access-Control-Allow-Origin": o, Vary: "Origin" } : { Vary: "Origin" }; };
   async function reply(req, body, maxAge, status = 200) {
-    const headers = { "Content-Type": "application/json", "Cache-Control": maxAge ? `public, max-age=${maxAge}` : "no-store", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-site", ...cors(req) };
+    const headers = { "Content-Type": "application/json", "Cache-Control": status >= 400 || !maxAge ? "no-store" : `public, max-age=${maxAge}`, "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-site", ...cors(req), Vary: "Origin, Accept-Encoding" };
     if (req.method === "HEAD") return new Response(null, { status, headers });
     const gz = /\bgzip\b/.test(req.headers.get("Accept-Encoding") || "");
     let data = new TextEncoder().encode(JSON.stringify(body));

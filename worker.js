@@ -639,13 +639,17 @@ async function viaRelay(url, env, ctx) {
   const down = () => { RELAY.downUntil = Date.now() + 60000; return null; };
   let r;
   try {
+    const ms = url.pathname === "/api/hazards" ? 20000 : url.pathname === "/api/roadworks" || (url.pathname === "/api/gtfs" && q.get("e") === "journeys") ? 16000 : /^\/api\/(route|trip|warnungen-welt|gtfs|departures|baustellen|verkehr|geocode|reverse)$/.test(url.pathname) ? 12000 : 8000;
     r = await fetch(String(env.API_RELAY).replace(/\/+$/, "") + url.pathname + qs,
-      { headers: { Origin: "https://maps.nenaj.at" }, signal: AbortSignal.timeout(url.pathname === "/api/roadworks" || url.pathname === "/api/hazards" ? 14000 : /^\/api\/(route|trip|warnungen-welt)$/.test(url.pathname) || (url.pathname === "/api/gtfs" && q.get("e") === "journeys") ? 12000 : 5000) });
-  } catch { return down(); }
+      { headers: { Origin: "https://maps.nenaj.at" }, signal: AbortSignal.timeout(ms) });
+  } catch (e) {
+    // Do not trip the global 60 s relay circuit breaker on a single slow endpoint timeout; only on transport/network failure.
+    return e?.name === "TimeoutError" ? null : down();
+  }
   if (r.headers.get("X-Api") !== "relay") { await r.body?.cancel(); return down(); }
   // (a relay that does not know this interface yet, an older relay/api.mjs before its update: this Worker answers it
-  // itself, and the relay stays first for the rest)
-  if (r.status === 404) { await r.body?.cancel(); return null; }
+  // itself, and the relay stays first for the rest; keep JSON 404s like /api/gtfs?e=station-image as real answers)
+  if (r.status === 404 && !(url.pathname === "/api/gtfs" && (r.headers.get("Content-Type") || "").includes("application/json"))) { await r.body?.cancel(); return null; }
   const out = new Response(r.body, r);
   for (const h of ["Access-Control-Allow-Origin", "Access-Control-Expose-Headers"]) out.headers.delete(h);
   out.headers.set("X-Content-Type-Options", "nosniff");

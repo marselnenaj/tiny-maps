@@ -41,14 +41,22 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
     private let location = CLLocationManager()
     private var player: AVAudioPlayer?
     private let speech = AVSpeechSynthesizer()
-    private var queue: [(text: String, url: URL?, cue: Bool, why: String)] = []
+    private var queue: [(text: String, url: URL?, cue: Bool, why: String, ephemeral: Bool)] = []
     /// sentences waiting for the page's clip (asked for when the move came up without one), until their deadline
     private var awaiting: [String: (cue: Bool, task: Task<Void, Never>)] = [:]
-    /// every sentence goes once: when one was started (with either voice) in the last two minutes, the same sentence
-    /// again, its clip coming late or the page saying it as well, is dropped
+    /// every sentence goes once within a short dedupe window so a late clip doesn't repeat the same prompt
     private var started: [String: Date] = [:]
     private var speaking = false
+    private var playingEphemeralURL: URL?
+    private var afterTask: Task<Void, Never>?
+    private var navGen = 0
     private let clipDir = FileManager.default.temporaryDirectory.appendingPathComponent("nav-clips", isDirectory: true)
+    private lazy var session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.urlCache = nil
+        c.httpShouldSetCookies = false
+        return URLSession(configuration: c)
+    }()
 
     var active: Bool { engine != nil }
 
@@ -64,19 +72,27 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
         switch m["op"] as? String {
         case "nav.start": start(m)
         case "nav.route":
-            // the page planned again (it was in front): the announcements start over on the new route
+            // the page planned again (it was in front): update route, goal, name, and profile if changed
             guard let engine, let r = Self.decode(NavRoute.self, m["route"]) else { return }
-            engine.load(r)
+            if let g = (m["goal"] as? [NSNumber])?.map(\.doubleValue), g.count == 2 { goal = g }
+            else if let last = r.line.last, last.count == 2 { goal = last }
+            if let name = m["name"] as? String { LiveController.shared.navGoal = name }
+            if let profStr = m["profile"] as? String, let newProf = NavEngine.Profile(rawValue: profStr), newProf != engine.profile {
+                self.engine = NavEngine(route: r, profile: newProf, phrases: engine.phrases)
+                location.activityType = newProf == .car ? .automotiveNavigation : newProf == .bike ? .fitness : .otherNavigation
+            } else {
+                engine.load(r)
+            }
             rerouted = nil
             askClips()
         case "nav.clip": clip(m)
         case "nav.say":
             // the page's words (all of them in the app, also outside a navigation: a ride's stops, a speed camera,
-            // the bike pushed), with the page's voice when it sent a clip, else the phone's speech
+            // the bike pushed, voice preview), with the page's voice when it sent a clip, else the phone's speech
             guard let text = m["text"] as? String, !text.isEmpty else { return }
             if !active, let l = m["lang"] as? String { lang = l }
             let url = store(m["wav"] as? String, text: text)
-            say(text, url: url, cue: (m["cue"] as? Bool) ?? false, why: url != nil ? "the page's sentence" : "the page had no voice")
+            say(text, url: url, cue: (m["cue"] as? Bool) ?? false, why: url != nil ? "the page's sentence" : "the page had no voice", dedupe: false, ephemeral: url != nil)
         case "nav.stop":
             // (ended by the person: what is being said stops at once; at the destination the arrival is still said)
             let arrived = (m["arrived"] as? Bool) ?? false
@@ -110,6 +126,7 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
             return
         }
         stopAudio()
+        navGen += 1
         clips.removeAll()
         try? FileManager.default.removeItem(at: clipDir)
         try? FileManager.default.createDirectory(at: clipDir, withIntermediateDirectories: true)
@@ -183,6 +200,7 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
 
     private func store(_ wav: String?, text: String) -> URL? {
         guard let wav, !wav.isEmpty, let data = Data(base64Encoded: wav) else { return nil }
+        try? FileManager.default.createDirectory(at: clipDir, withIntermediateDirectories: true)
         let url = clipDir.appendingPathComponent(UUID().uuidString + ".wav")
         return (try? data.write(to: url)) != nil ? url : nil
     }
@@ -220,6 +238,14 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
         }
     }
 
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        MainActor.assumeIsolated {
+            if engine != nil, location.authorizationStatus == .authorizedWhenInUse || location.authorizationStatus == .authorizedAlways {
+                startLocation()
+            }
+        }
+    }
+
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {}
 
     /* ---------- a new route while the page sleeps ---------- */
@@ -235,36 +261,53 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         req.setValue(NavEngine.apiOrigin, forHTTPHeaderField: "Origin")
+        let gen = navGen
         Task { [weak self] in
-            let data = try? await URLSession.shared.data(for: req).0
+            let data = try? await self?.session.data(for: req).0
             await MainActor.run {
                 guard let self else { return }
                 self.routing = false
-                guard let data, let r = NavEngine.route(fromAPI: data), let engine = self.engine else { return }
+                guard self.navGen == gen, let data, let r = NavEngine.route(fromAPI: data), let engine = self.engine else { return }
                 engine.load(r)
-                self.rerouted = r
+                if UIApplication.shared.applicationState == .active,
+                   let enc = try? JSONEncoder().encode(r), let json = try? JSONSerialization.jsonObject(with: enc) {
+                    self.toPage?(["kind": "nav.rerouted", "route": json])
+                    self.rerouted = nil
+                    self.askClips()
+                } else {
+                    self.rerouted = r
+                }
             }
         }
     }
 
     /* ---------- saying it over the music ---------- */
 
-    private func say(_ text: String, url: URL?, cue: Bool, why: String) {
-        guard !muted else { return }
-        let now = Date()
-        started = started.filter { now.timeIntervalSince($0.value) < 120 }
-        if started[text] != nil {
-            tmLog("tiny maps voice: dropped (said already): %@", text)
+    private func say(_ text: String, url: URL?, cue: Bool, why: String, dedupe: Bool = true, ephemeral: Bool = false) {
+        guard !muted else {
+            if ephemeral, let url { try? FileManager.default.removeItem(at: url) }
             return
         }
-        started[text] = now
+        let now = Date()
+        started = started.filter { now.timeIntervalSince($0.value) < 15 }
+        if dedupe, started[text] != nil {
+            tmLog("tiny maps voice: dropped (said already): %@", text)
+            if ephemeral, let url { try? FileManager.default.removeItem(at: url) }
+            return
+        }
         // (a sentence waiting for its clip is not said twice either)
         awaiting.removeValue(forKey: text)?.task.cancel()
-        queue.append((text, url, cue, why))
+        queue.append((text, url, cue, why, ephemeral))
         if !speaking { playNext() }
     }
 
     private func playNext() {
+        afterTask?.cancel()
+        afterTask = nil
+        if let u = playingEphemeralURL {
+            try? FileManager.default.removeItem(at: u)
+            playingEphemeralURL = nil
+        }
         guard !queue.isEmpty else { quiet(); return }
         let item = queue.removeFirst()
         // (no clip and Apple's voice not chosen: nothing is said, and the music is not ducked for it)
@@ -274,18 +317,21 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
             return
         }
         if !speaking {
-            let session = AVAudioSession.sharedInstance()
-            try? session.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
-            try? session.setActive(true)
             speaking = true
+            AudioSetup.beginVoice()
+        } else {
+            AudioSetup.ensureVoiceSession()
         }
         if let url = item.url, let p = try? AVAudioPlayer(contentsOf: url) {
             p.delegate = self
             player = p
+            playingEphemeralURL = item.ephemeral ? url : nil
             if p.play() {
+                started[item.text] = Date()
                 tmLog("tiny maps voice: page (%@): %@", item.why, item.text)
                 return
             }
+            if item.ephemeral { try? FileManager.default.removeItem(at: url); playingEphemeralURL = nil }
         }
         // (no clip: Apple's voice only when the person chose it in the settings; else this sentence is not said)
         guard VoiceChoice.system else {
@@ -293,6 +339,7 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
             after()
             return
         }
+        started[item.text] = Date()
         tmLog("tiny maps voice: system (%@): %@", item.url != nil ? "the clip did not play" : item.why, item.text)
         let u = AVSpeechUtterance(string: item.text)
         u.voice = AVSpeechSynthesisVoice(language: lang) ?? AVSpeechSynthesisVoice(language: String(lang.prefix(2)))
@@ -301,31 +348,73 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
     }
 
     private func quiet() {
+        afterTask?.cancel()
+        afterTask = nil
+        if let u = playingEphemeralURL {
+            try? FileManager.default.removeItem(at: u)
+            playingEphemeralURL = nil
+        }
         guard speaking else { return }
         speaking = false
-        AudioSetup.afterVoice()
+        AudioSetup.endVoice()
     }
 
     private func stopAudio() {
+        afterTask?.cancel()
+        afterTask = nil
         for w in awaiting.values { w.task.cancel() }
         awaiting.removeAll()
+        for item in queue where item.ephemeral {
+            if let u = item.url { try? FileManager.default.removeItem(at: u) }
+        }
         queue.removeAll()
         player?.stop()
+        player = nil
         speech.stopSpeaking(at: .immediate)
         quiet()
+    }
+
+    func audioInterrupted() {
+        afterTask?.cancel()
+        afterTask = nil
+        player?.stop()
+        player = nil
+        speech.stopSpeaking(at: .immediate)
+        if speaking {
+            speaking = false
+            AudioSetup.endVoice()
+        }
+    }
+
+    func audioResume() {
+        if !speaking, !queue.isEmpty { playNext() }
     }
 
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         MainActor.assumeIsolated { after() }
     }
 
+    nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) {
+        MainActor.assumeIsolated {
+            tmLog("tiny maps voice: audio decode error (%@)", "\(error?.localizedDescription ?? "?")")
+            after()
+        }
+    }
+
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
         MainActor.assumeIsolated { after() }
     }
 
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        MainActor.assumeIsolated { after() }
+    }
+
     private func after() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-            MainActor.assumeIsolated { self?.playNext() }
+        afterTask?.cancel()
+        afterTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            self?.playNext()
         }
     }
 

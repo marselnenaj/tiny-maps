@@ -27,7 +27,10 @@ import android.util.Log
 class RideService : Service() {
     private lateinit var locations: LocationManager
     private val listener = LocationListener { l: Location ->
-        RideHub.fix = RideEngine.Fix(l.latitude, l.longitude, if (l.hasAccuracy()) l.accuracy.toDouble() else 50.0, System.currentTimeMillis())
+        val next = RideEngine.Fix(l.latitude, l.longitude, if (l.hasAccuracy()) l.accuracy.toDouble() else 50.0, l.time)
+        val cur = RideHub.fix
+        if (cur != null && cur.accuracy <= 150.0 && next.accuracy > 150.0 && next.time - cur.time < 15_000L) return@LocationListener
+        RideHub.fix = next
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -42,11 +45,10 @@ class RideService : Service() {
 
     @SuppressLint("MissingPermission")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            STOP -> { RideHub.end("stopped"); stopSelf(); return START_NOT_STICKY }
-            EVERY -> RideHub.setEvery(!(RideHub.ride?.engine?.every ?: true))
-        }
-        if (RideHub.ride == null) { stopSelf(); return START_NOT_STICKY }
+        // Satisfy Android's startForegroundService() contract even when stopping immediately.
+        val stopNow = intent?.action == STOP || RideHub.ride == null
+        if (intent?.action == STOP) RideHub.end("stopped")
+        else if (intent?.action == EVERY) RideHub.setEvery(!(RideHub.ride?.engine?.every ?: true))
         val n = notification()
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) else startForeground(ID, n)
@@ -56,6 +58,7 @@ class RideService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (stopNow || RideHub.ride == null) { stopSelf(); return START_NOT_STICKY }
         RideHub.onChange = { getSystemService(NotificationManager::class.java).notify(ID, notification()) }
         if (RideHub.hasLocation(this)) {
             locations.removeUpdates(listener)

@@ -47,7 +47,7 @@ export function set3dTerrain(map, on, onSources, { shade = false } = {}) {
     } else if (map.getLayer("aufbau-hillshade")) {
       map.setLayoutProperty("aufbau-hillshade", "visibility", "none");
     }
-    if (on || shade) onSources?.({ dem: true });
+    onSources?.({ dem: !!(on || shade) });
   } catch (err) {
     console.warn("3d terrain", err);
   }
@@ -59,7 +59,7 @@ export function startGelaende(map, { onSources } = {}) {
   const LAYER_IDS = ["topo-relief", "topo-hillshade"];
 
   function add() {
-    if (state.added) return;
+    if (state.added && map.getLayer("topo-hillshade")) return;
     ensureDemSource(map);
     const before = beforeWater(map);
     if (!map.getLayer("topo-relief")) {

@@ -10,7 +10,7 @@ const Q = new URL(import.meta.url).search;
 // o: { model (the address of the model's JSON), muted() (true while nothing should be scored), onHit(score),
 // onState(on), threshold (a number to try, from the settings of a test) }
 export function setup(o) {
-  let model = null, ctx = null, stream = null, node = null, src = null, timer = 0, on = false, starting = null, kws = null, was = null, native = null;
+  let model = null, ctx = null, stream = null, node = null, src = null, timer = 0, on = false, starting = null, kws = null, was = null, native = null, gen = 0;
   const load = () => (model ??= fetch(o.model).then((r) => (r.ok ? r.json() : Promise.reject(new Error("no wake word model")))).then((m) => {
     // (decoded here: the audio thread has no atob)
     for (const k in m.weights) { const bin = atob(m.weights[k].b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); m.weights[k] = { shape: m.weights[k].shape, data: new Float32Array(u.buffer) }; }
@@ -25,35 +25,46 @@ export function setup(o) {
   };
   async function start() {
     if (on || starting) return starting;
+    const mine = ++gen;
+    const stale = () => mine !== gen;
     return starting = (async () => {
       const app = window.__tinymaps;
       if (app?.kws) {
         // the app's own spotter: it listens in native code and only tells the page when it heard the word
         native = app.kws;
-        await native.start((score) => o.onHit(score));
+        await native.start((score) => { if (!stale()) o.onHit(score); });
+        if (stale()) { try { native?.stop(); } catch {} native = null; return; }
       } else {
         const m = await load();
+        if (stale()) return;
         if (app?.mic) {
           // (the app records and hands the samples over at 16 kHz: scored on the page)
           const { Kws } = await import(new URL("./kws-worklet.js" + Q, import.meta.url).href);
+          if (stale()) return;
           kws = new Kws(m, m.sr, o.threshold);
-          await app.mic.start((block) => { const hit = kws?.push(block); if (hit) o.onHit(hit.score); });
+          await app.mic.start((block) => { if (stale()) return; const hit = kws?.push(block); if (hit) o.onHit(hit.score); });
+          if (stale()) { try { app.mic.stop(); } catch {} kws = null; return; }
         } else {
           ctx = new (self.AudioContext || self.webkitAudioContext)();
           stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+          if (stale()) { for (const t of stream.getTracks()) t.stop(); stream = null; ctx?.close().catch(() => {}); ctx = null; return; }
           if (ctx.state === "suspended") await ctx.resume().catch(() => {});
           await ctx.audioWorklet.addModule(new URL("./kws-worklet.js" + Q, import.meta.url).href);
+          if (stale()) { for (const t of stream.getTracks()) t.stop(); stream = null; ctx?.close().catch(() => {}); ctx = null; return; }
           node = new AudioWorkletNode(ctx, "kws", { numberOfOutputs: 0, processorOptions: { model: m, threshold: o.threshold } });
-          node.port.onmessage = ({ data }) => { if (data.hit) o.onHit(data.score); else if (data.stats) o.onStats?.(data.stats); };
+          node.port.onmessage = ({ data }) => { if (stale()) return; if (data.hit) o.onHit(data.score); else if (data.stats) o.onStats?.(data.stats); };
           src = ctx.createMediaStreamSource(stream); src.connect(node);
         }
       }
+      if (stale()) return;
       on = true; was = null; tick();
       timer = setInterval(tick, 120);
       o.onState?.(true);
-    })().catch((err) => { stop(); throw err; }).finally(() => { starting = null; });
+    })().catch((err) => { if (!stale()) stop(); throw err; }).finally(() => { if (mine === gen) starting = null; });
   }
   function stop() {
+    gen++;
+    starting = null;
     clearInterval(timer); timer = 0;
     try { native?.stop(); } catch {}
     native = null;

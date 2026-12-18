@@ -16,7 +16,7 @@ if (AWAY) location.replace(AWAY);
 const KEPT_LOOK = (() => {
   try {
     const v = localStorage.getItem("tv-look") || "";
-    return ["mini", "real", "vektor", "pergament", "aufbau", "kartentisch", "pixel"].includes(v) ? v : "";
+    return ["mini", "real", "gelaende", "vektor", "pergament", "aufbau", "kartentisch", "pixel"].includes(v) ? v : "";
   } catch { return ""; }
 })();
 if (KEPT_LOOK) document.documentElement.dataset.look = KEPT_LOOK;
@@ -102,9 +102,12 @@ function start(e) {
   }
   // open the line to the map tile server now, while the map code loads
   const pc = document.createElement("link"); pc.rel = "preconnect"; pc.href = "https://tiles.openfreemap.org"; pc.crossOrigin = ""; document.head.append(pc);
+  let released = e?.type !== "pointerdown";
+  if (button && e?.type === "pointerdown") addEventListener("pointerup", () => { released = true; }, { once: true, capture: true });
   // a returning visit has everything on the device and starts in a second or two: still loading after fifteen, it hangs
   // between two versions (a deploy while the home-screen app slept), and one reload fetches the new one. Once per tab
-  if (navigator.serviceWorker?.controller && !sessionStorage.getItem("tv-boot-retry"))
+  const retried = (() => { try { return !!sessionStorage.getItem("tv-boot-retry"); } catch { return true; } })();
+  if (navigator.serviceWorker?.controller && !retried)
     setTimeout(() => {
       if (document.documentElement.dataset.map !== "loading") return;
       try { sessionStorage.setItem("tv-boot-retry", "1"); } catch {}
@@ -113,7 +116,7 @@ function start(e) {
   import(`/app.js?v=${V}`).then(() => {
     document.documentElement.dataset.map = "ready";
     // a press on a HUD button before the map existed: do it now
-    if (button && e.type === "pointerdown") button.addEventListener("pointerup", () => setTimeout(() => button.click(), 0), { once: true });
+    if (button && e.type === "pointerdown" && !released) button.addEventListener("pointerup", () => setTimeout(() => button.click(), 0), { once: true });
     else if (button && e.type !== "focusin") setTimeout(() => button.click(), 0);
   }).catch(() => {
     // the map could not start (a browser without WebGL 2 or too old for the map's code, no network): the loading

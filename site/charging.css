@@ -103,7 +103,7 @@
 .charge-where { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; background: rgb(255 255 255 / .08); }
 .charge-where button { min-height: 44px; padding: 8px 4px; border: 0; background: none; color: var(--fg); font: 700 15px/1.05 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
 .charge-where button[aria-pressed="true"] { background: var(--fg); color: var(--ink); }
-.charge-where button:disabled { color: rgb(255 255 255 / .35); }
+.charge-where button:disabled { color: color-mix(in srgb, var(--fg) 35%, transparent); }
 .charge-filters { display: flex; flex-direction: column; gap: 8px; }
 .charge-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .charge-filter-name { width: 64px; font: 600 14px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }

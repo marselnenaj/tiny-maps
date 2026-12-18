@@ -71,6 +71,8 @@ if [ -n "$STAGE" ]; then
   if [ "${OFFLINE:-}" != "off" ] && [ -L site/offline/t ]; then
     mkdir -p "$STAGE/offline/t"
     rsync -a --delete "$(readlink -f site/offline/t)/" "$STAGE/offline/t/"
+  else
+    rm -rf "$STAGE/offline/t"
   fi
   ASSETS=$STAGE
 fi
@@ -84,7 +86,7 @@ if [ "${SMOKE:-}" != "off" ]; then
   DENO_DIR="${DENO_DIR:-$HOME/.cache/deno}" NO_BROWSER=1 AIR=off API=off PORT="$SMOKE_PORT" "$DENO" run -A local/serve.mjs >/dev/null 2>&1 &
   SMOKE_PID=$!
   trap 'kill "$SMOKE_PID" 2>/dev/null || true' EXIT
-  i=0; until curl -s -o /dev/null "http://127.0.0.1:$SMOKE_PORT/" || [ "$i" -ge 60 ]; do sleep 1; i=$((i + 1)); done
+  i=0; until curl -s -o /dev/null "http://127.0.0.1:$SMOKE_PORT/" || ! kill -0 "$SMOKE_PID" 2>/dev/null || [ "$i" -ge 60 ]; do sleep 1; i=$((i + 1)); done
   node scripts/smoke_start.mjs "$PW" "http://127.0.0.1:$SMOKE_PORT" || { echo "the map does not start: not deployed" >&2; exit 1; }
   kill "$SMOKE_PID" 2>/dev/null || true
   trap - EXIT

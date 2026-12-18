@@ -53,7 +53,11 @@ class Announcer(private val context: Context) {
         if (!busy) playNext()
     }
 
+    private var pendingNext: Runnable? = null
+
     fun stop() {
+        pendingNext?.let { main.removeCallbacks(it) }
+        pendingNext = null
         queue.clear()
         player?.release()
         player = null
@@ -87,26 +91,36 @@ class Announcer(private val context: Context) {
         speak(item)
     }
 
-    private fun playClip(file: File): Boolean = try {
+    private fun scheduleNext(delayMs: Long = 300) {
+        pendingNext?.let { main.removeCallbacks(it) }
+        val r = Runnable { pendingNext = null; playNext() }
+        pendingNext = r
+        main.postDelayed(r, delayMs)
+    }
+
+    private fun playClip(file: File): Boolean {
         val p = MediaPlayer()
-        p.setAudioAttributes(attrs)
-        p.setDataSource(file.path)
-        p.setOnCompletionListener { done(it) }
-        p.setOnErrorListener { mp, _, _ -> done(mp); true }
-        p.prepare()
-        p.start()
-        player = p
-        true
-    } catch (e: Exception) {
-        Log.w(TAG, "clip did not play", e)
-        false
+        return try {
+            p.setAudioAttributes(attrs)
+            p.setDataSource(file.path)
+            p.setOnCompletionListener { done(it) }
+            p.setOnErrorListener { mp, _, _ -> done(mp); true }
+            p.prepare()
+            p.start()
+            player = p
+            true
+        } catch (e: Exception) {
+            p.release()
+            Log.w(TAG, "clip did not play", e)
+            false
+        }
     }
 
     private fun done(p: MediaPlayer) {
         p.release()
         if (player === p) player = null
         // a short pause before the music comes back up, as after an announcement on board
-        main.postDelayed({ playNext() }, 300)
+        scheduleNext(300)
     }
 
     private fun speak(item: Item) {
@@ -119,7 +133,9 @@ class Announcer(private val context: Context) {
             engine.language = Locale.forLanguageTag(item.lang)
             engine.setAudioAttributes(attrs)
             val id = "ride-${System.nanoTime()}"
-            engine.speak(item.text, TextToSpeech.QUEUE_FLUSH, Bundle(), id)
+            if (engine.speak(item.text, TextToSpeech.QUEUE_FLUSH, Bundle(), id) == TextToSpeech.ERROR) {
+                scheduleNext(0)
+            }
         }
     }
 
@@ -130,12 +146,19 @@ class Announcer(private val context: Context) {
         tts = TextToSpeech(context) { status ->
             main.post {
                 ttsReady = status == TextToSpeech.SUCCESS
-                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) {}
-                    override fun onDone(utteranceId: String?) { main.postDelayed({ playNext() }, 300) }
-                    @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) { main.post { playNext() } }
-                })
+                if (!ttsReady) {
+                    tts?.shutdown()
+                    tts = null
+                } else {
+                    tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) {}
+                        override fun onDone(utteranceId: String?) { main.post { scheduleNext(300) } }
+                        override fun onStop(utteranceId: String?, interrupted: Boolean) { main.post { scheduleNext(0) } }
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(utteranceId: String?) { main.post { scheduleNext(0) } }
+                        override fun onError(utteranceId: String?, errorCode: Int) { main.post { scheduleNext(0) } }
+                    })
+                }
                 val waiting = ttsWaiting.toList()
                 ttsWaiting.clear()
                 waiting.forEach { it() }

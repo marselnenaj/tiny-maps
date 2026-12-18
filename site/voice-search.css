@@ -40,7 +40,7 @@
 .vs-ear { display: flex; align-items: center; gap: 12px; }
 .vs-ear strong { flex: 1; color: var(--fg); font: 600 18px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .vs-mini { flex: none; height: 28px; display: flex; align-items: center; gap: 4px; }
-.vs-mini i { display: block; width: 4px; height: 6px; border-radius: 2px; background: rgb(255 255 255 / .12); transition: height .06s linear; }
+.vs-mini i { display: block; width: 4px; height: 6px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 14%, transparent); transition: height .06s linear; }
 .vs-mini i.on { background: var(--route); }
 .vs-talk.is-thinking .vs-mini i { height: 6px !important; background: var(--route); animation: vs-pulse 1s ease-in-out infinite alternate; }
 .vs-left { display: block; height: 3px; background: rgb(255 255 255 / .18); overflow: hidden; }

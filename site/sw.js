@@ -39,9 +39,10 @@ async function page(req, e) {
   const key = new URL(req.url); key.search = ""; key.hash = "";
   const shared = new URL(req.url).searchParams.has("at");
   const net = fetch(req).then(async (res) => {
-    if (res.ok && res.type === "basic" && !shared) e.waitUntil(cache.put(key.href, res.clone()).catch(() => {}));
+    if (res.ok && res.type === "basic" && !shared) await cache.put(key.href, res.clone()).catch(() => {});
     return res;
   });
+  e.waitUntil(net.catch(() => {}));
   const hit = shared ? null : await cache.match(key.href);
   // (never opened here before, but in a downloaded package: that copy when the network is not there)
   if (!hit) return net.catch(async (err) => (await packed(key.pathname)) || Promise.reject(err));
@@ -56,7 +57,14 @@ async function page(req, e) {
 // the background (a failed write, such as a full quota on iOS, never fails the request)
 // (readable: only answers that can be read are kept, see ORTHO)
 const openCaches = new Map();
-const openCache = (name) => openCaches.get(name) || openCaches.set(name, caches.open(name)).get(name);
+const openCache = (name) => {
+  let p = openCaches.get(name);
+  if (!p) {
+    p = caches.open(name).catch((err) => { openCaches.delete(name); throw err; });
+    openCaches.set(name, p);
+  }
+  return p;
+};
 async function kept(req, name, limit, e, readable = false) {
   const cache = await openCache(name);
   const hit = await cache.match(req);
@@ -196,7 +204,7 @@ self.addEventListener("fetch", (e) => {
     // (MapLibre names its worker with its own version, ?v=6.20.0: kept too, else the map cannot start offline)
     if (url.pathname === "/maplibre-gl-worker.mjs" && v && /^\d+\.\d+\.\d+$/.test(v)) return e.respondWith(kept(req, FILES, 0, e));
     if (url.searchParams.has("v") && v !== VERSION && v !== DATA_VERSION) return;
-    if (url.searchParams.has("v") && /^\/tts\/.*\.(onnx|wasm|f32)$/.test(url.pathname)) return e.respondWith(withPacks(req, () => voice(req, e)));
+    if (url.searchParams.has("v") && /^\/tts\/.*\.(onnx|wasm|f32|gguf)$/.test(url.pathname)) return e.respondWith(withPacks(req, () => voice(req, e)));
     if (url.searchParams.has("v") && /^\/asr\/[a-z0-9_/-]+\.(onnx|json)$/.test(url.pathname)) return e.respondWith(voice(req, e, ASR));
     if (url.searchParams.has("v") && /^\/(data|underlay|tts)\//.test(url.pathname)) return e.respondWith(withPacks(req, () => kept(req, DATA, 0, e)));
     if (url.searchParams.has("v") || url.pathname.startsWith("/fonts/") || url.pathname.startsWith("/icons/") || url.pathname === "/blips.svg")

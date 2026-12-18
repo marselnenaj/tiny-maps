@@ -26,7 +26,7 @@ v = hashlib.sha1()
 for d, dirs, files in sorted(os.walk(os.path.join(ROOT, "tts"))):
     dirs[:] = sorted(x for x in dirs if not x.startswith("."))
     for f in sorted(files):
-        if re.search(r"\.(onnx|wasm|f32)$", f):
+        if re.search(r"\.(onnx|wasm|f32|gguf)$", f):
             path = os.path.join(d, f)
             v.update(os.path.relpath(path, ROOT).encode()); v.update(open(path, "rb").read())
 voice_stamp = v.hexdigest()[:12]

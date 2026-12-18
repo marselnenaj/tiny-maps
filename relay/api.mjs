@@ -212,6 +212,12 @@ export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), s
     while (s.queue.length) {
       const job = s.queue[0], now = clock();
       if (job.until < now) { s.queue.shift(); c.waiting--; c.refused++; job.reject(busyError(host)); continue; }
+      const pause = pausedUntil.get(host) || 0;
+      if (pause > now) {
+        if (pause > job.until) { s.queue.shift(); c.waiting--; c.refused++; job.reject(busyError(host)); continue; }
+        if (!s.timer) s.timer = setTimeout(() => { s.timer = 0; pump(host, s, rule, c); }, pause - now);
+        return;
+      }
       if (s.running >= rule.conc) return;   // (a request ending calls pump again)
       if (s.next > now) {
         // the start of the queue waits for its turn; refused at once when its turn comes too late
@@ -480,8 +486,9 @@ export function createApiRelay(opts = {}) {
     for (const [k, v] of Object.entries(CORS)) out.headers.set(k, v);
     out.headers.set("X-Api", "relay");
     out.headers.set("X-Content-Type-Options", "nosniff");
-    // what says nothing about caching is not cached by Cloudflare in front either (a refusal, an empty route)
-    if (!out.headers.has("Cache-Control") || !res.ok) out.headers.set("Cache-Control", "no-store");
+    // what says nothing about caching is not cached by Cloudflare in front either (keep explicit cacheable 404s like station-image misses)
+    const keepMissCache = res.status === 404 && name === "gtfs" && /max-age=[1-9]/.test(out.headers.get("Cache-Control") || "");
+    if (!out.headers.has("Cache-Control") || (!res.ok && !keepMissCache)) out.headers.set("Cache-Control", "no-store");
     const k = String(Math.floor(res.status / 100)) + "xx";
     stats.answered[k] = (stats.answered[k] || 0) + 1;
     return out;

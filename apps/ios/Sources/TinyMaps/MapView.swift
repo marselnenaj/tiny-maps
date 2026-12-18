@@ -79,7 +79,14 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDown
         var view = updates.launchView()
         do {
             let bundled = try AppManifest.load(bundle: root)
-            if let m = updates.manifest(view) { manifest = m } else { view = FileView(bundle: root); manifest = bundled }
+            if let m = updates.manifest(view) {
+                manifest = m
+            } else {
+                // Corrupt OTA manifest: roll back immediately so the bundled fallback never falsely confirms the bad stamp.
+                if updates.core.onTrial { _ = updates.core.rollBack() }
+                view = FileView(bundle: root)
+                manifest = bundled
+            }
             files = AppSchemeHandler(view: view, manifest: manifest)
         } catch {
             fatalError("tiny maps: Web/phone/app.json: \(error)")
@@ -367,6 +374,14 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDown
         UpdateManager.shared.pageStarted()
     }
 
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
+        UpdateManager.shared.pageFailed(error)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
+        UpdateManager.shared.pageFailed(error)
+    }
+
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         // iOS ends the page's process when memory runs short (a 3D map left in the background): the map comes back
         // where it was instead of a white screen
@@ -382,8 +397,9 @@ enum AccessoryFree {
     static func apply(to webView: WKWebView) {
         guard let content = webView.scrollView.subviews.first(where: { String(describing: type(of: $0)).hasPrefix("WKContent") }) else { return }
         guard let base: AnyClass = object_getClass(content) else { return }
-        let name = "\(NSStringFromClass(base))_TinyMapsNoAccessory"
-        if NSStringFromClass(base) == name { return }
+        let baseName = NSStringFromClass(base)
+        if baseName.hasSuffix("_TinyMapsNoAccessory") { return }
+        let name = "\(baseName)_TinyMapsNoAccessory"
         var sub: AnyClass? = NSClassFromString(name)
         if sub == nil, let made = objc_allocateClassPair(base, name, 0) {
             let selector = #selector(getter: UIResponder.inputAccessoryView)

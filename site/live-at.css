@@ -89,3 +89,4 @@ body:is(.look-pergament, .look-aufbau, .look-kartentisch) .hz-row:not(.hz-active
 body:is(.look-pergament, .look-aufbau, .look-kartentisch) .at-warn,
 body:is(.look-pergament, .look-aufbau, .look-kartentisch) .at-state { background: rgb(30 30 28 / .06); }
 body:is(.look-pergament, .look-aufbau, .look-kartentisch) .at-dot { box-shadow: 0 0 0 2px var(--hud-solid), 0 0 0 4px rgb(30 30 28 / .2); }
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .trip-warn { color: color-mix(in srgb, var(--warn) 62%, #000); }

@@ -17,7 +17,7 @@ import { legsOf, WORLD, dist } from "./air.mjs";
 
 export const KEEP_DAYS = 21;
 const AIRLINE = /^[A-Z]{3}\d[A-Z0-9]*$/;
-const REPO = "https://github.com/adsblol/globe_history_2026/releases/download";
+const repoFor = (day) => `https://github.com/adsblol/globe_history_${String(day).slice(0, 4)}/releases/download`;
 const PLACE = new Map(WORLD.map((x) => [x.icao, x]));
 // (a plausible time for the way between, as the relay's own flights seen whole: not faster than 350 m/s, not slower
 // than 100 m/s and an hour; on 2026-12-06 1.6 % of the flights failed it, a gap in the trace taken for one flight)
@@ -140,9 +140,9 @@ const dayOf = (d) => d.toISOString().slice(0, 10);
 // the archive's parts, one after the other, as one stream of bytes: prod, else staging (adsb.lol's README: "Prod is
 // used, unless it is down then staging is used"). fetchPart(url) answers a Response (tests: their own)
 async function* archive(day, fetchPart, ua) {
-  const tag = day.replaceAll("-", ".");
+  const tag = day.replaceAll("-", "."), repo = repoFor(day);
   for (const kind of ["prod", "staging"]) {
-    const base = `${REPO}/v${tag}-planes-readsb-${kind}-0/v${tag}-planes-readsb-${kind}-0.tar`;
+    const base = `${repo}/v${tag}-planes-readsb-${kind}-0/v${tag}-planes-readsb-${kind}-0.tar`;
     const r = await fetchPart(base + ".aa", ua);
     if (r.status === 404) { await r.body?.cancel(); continue; }
     if (!r.ok) { await r.body?.cancel(); throw new Error(`archive ${kind}: HTTP ${r.status}`); }
@@ -183,7 +183,7 @@ export async function buildDay(dir, day, { fetchPart = defaultFetch, ua = "tiny-
     if (traces % 20000 === 0) log(`${day}: ${traces} traces, ${legs.length} flights, ${Math.round(Deno.memoryUsage().rss / 1e6)} MB`);
   });
   if (traces < 1000) throw new Error(`${day}: only ${traces} traces in the archive`);
-  const out = { v: 1, day, built: Math.round(Date.now() / 1000), src: "adsb.lol globe_history_2026 (ODbL 1.0)", traces, stitched, legs, open };
+  const out = { v: 1, day, built: Math.round(Date.now() / 1000), src: `adsb.lol globe_history_${String(day).slice(0, 4)} (ODbL 1.0)`, traces, stitched, legs, open };
   await writeAtomic(`${dir}/learnt/${day}.json`, JSON.stringify(out));
   return out;
 }
@@ -210,7 +210,8 @@ export async function aggregate(dir) {
       e[2]++; e[3] = Math.max(e[3], off); e[4] |= 1 << new Date(off * 1000).getUTCDay();
     }
   }
-  const out = { v: 1, built: Math.round(Date.now() / 1000), days, src: "adsb.lol globe_history_2026 (ODbL 1.0)", cs: Object.fromEntries(table) };
+  const year = (days.at(-1) || new Date().toISOString()).slice(0, 4);
+  const out = { v: 1, built: Math.round(Date.now() / 1000), days, src: `adsb.lol globe_history_${year} (ODbL 1.0)`, cs: Object.fromEntries(table) };
   await writeAtomic(`${dir}/learnt-routes.json`, JSON.stringify(out));
   return { days, callsigns: table.size };
 }

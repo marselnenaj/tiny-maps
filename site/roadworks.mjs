@@ -127,7 +127,8 @@ export function showCard(rows, { $, tr, locale }) {
     const time = new Intl.DateTimeFormat(locale, { timeZone: feed.zone, day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
     const credit = el("p", "work-source");
     credit.append(link(feed.href, feed.credit || feed.name), " · ", link(feed.licenseUrl, feed.license));
-    part.append(credit, el("p", "work-source", tr("Bearbeitet · abgerufen {time}", { time: time.format(updated) })));
+    part.append(credit);
+    if (Number.isFinite(updated)) part.append(el("p", "work-source", tr("Bearbeitet · abgerufen {time}", { time: time.format(updated) })));
     body.append(part);
   }
   $("card").querySelector(".card-body").prepend(body);

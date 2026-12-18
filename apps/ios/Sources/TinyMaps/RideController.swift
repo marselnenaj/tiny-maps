@@ -207,12 +207,15 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
         if ride === r, pageAsleep, Date().timeIntervalSince(lastPoll) > 30 { poll(r) }
     }
 
+    private var afterTask: Task<Void, Never>?
+
     private func handle(_ r: Ride, _ events: [RideEngine.Event]) {
+        let ending = events.contains { if case .done = $0 { return true } else { return false } }
         for e in events {
             guard ride === r else { return }
             switch e {
             case .announce(let i, let exit, _):
-                sayWhenReady(key: r.key, i, exit: exit, since: Date())
+                sayWhenReady(ride: r, i, exit: exit, since: Date(), immediate: ending)
                 toPage?(["kind": "ride.said", "i": i, "key": r.key])
                 save()
             case .next:
@@ -226,13 +229,15 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
 
     /// The first announcement of a ride comes at once, before the page can have rendered its clip: it waits up to 8 s
     /// for it while the page is in front, then the phone's speech says it
-    private func sayWhenReady(key: Double, _ i: Int, exit: Bool, since: Date) {
-        guard let r = ride, r.key == key else { return }
-        if r.clips[i] == nil, !pageAsleep, Date().timeIntervalSince(since) < 8 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-                MainActor.assumeIsolated { self?.sayWhenReady(key: key, i, exit: exit, since: since) }
+    private func sayWhenReady(ride r: Ride, _ i: Int, exit: Bool, since: Date, immediate: Bool = false) {
+        if !immediate {
+            guard let cur = self.ride, cur.key == r.key else { return }
+            if cur.clips[i] == nil, !pageAsleep, Date().timeIntervalSince(since) < 8 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                    MainActor.assumeIsolated { self?.sayWhenReady(ride: cur, i, exit: exit, since: since, immediate: false) }
+                }
+                return
             }
-            return
         }
         let text = r.texts[i] ?? r.labels.next.replacingOccurrences(of: "{stop}", with: r.engine.stops[i].name) + "."
         say(url: r.clips[i], text: text, lang: r.labels.lang, strong: exit)
@@ -305,8 +310,11 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         MainActor.assumeIsolated {
             guard let l = locations.last(where: { $0.horizontalAccuracy >= 0 }) else { return }
-            fix = RideEngine.Fix(lat: l.coordinate.latitude, lon: l.coordinate.longitude, accuracy: l.horizontalAccuracy,
-                                 time: l.timestamp.timeIntervalSince1970 * 1000)
+            let next = RideEngine.Fix(lat: l.coordinate.latitude, lon: l.coordinate.longitude, accuracy: l.horizontalAccuracy,
+                                      time: l.timestamp.timeIntervalSince1970 * 1000)
+            // Never let a coarse (> 150 m) cell fix overwrite a fresh (< 15 s) accurate GPS fix.
+            if let cur = fix, cur.accuracy <= 150, next.accuracy > 150, next.time - cur.time < 15_000 { return }
+            fix = next
             tick()
         }
     }
@@ -329,13 +337,15 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
     }
 
     private func playNext() {
+        afterTask?.cancel()
+        afterTask = nil
         guard !queue.isEmpty else { quiet(); return }
         let item = queue.removeFirst()
         if !speaking {
-            let session = AVAudioSession.sharedInstance()
-            try? session.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
-            try? session.setActive(true)
             speaking = true
+            AudioSetup.beginVoice()
+        } else {
+            AudioSetup.ensureVoiceSession()
         }
         if item.strong { vibrate() }
         if let url = item.url, let p = try? AVAudioPlayer(contentsOf: url) {
@@ -357,12 +367,34 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
 
     /// The announcement is over: the session goes, the other apps are told, the music comes back up
     private func quiet() {
+        afterTask?.cancel()
+        afterTask = nil
         guard speaking else { return }
         speaking = false
-        AudioSetup.afterVoice()
+        AudioSetup.endVoice()
+    }
+
+    func audioInterrupted() {
+        afterTask?.cancel()
+        afterTask = nil
+        player?.stop()
+        player = nil
+        speech.stopSpeaking(at: .immediate)
+        if speaking {
+            speaking = false
+            AudioSetup.endVoice()
+        }
+    }
+
+    func audioResume() {
+        if !speaking, !queue.isEmpty { playNext() }
     }
 
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        MainActor.assumeIsolated { after() }
+    }
+
+    nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) {
         MainActor.assumeIsolated { after() }
     }
 
@@ -370,10 +402,17 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
         MainActor.assumeIsolated { after() }
     }
 
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        MainActor.assumeIsolated { after() }
+    }
+
     private func after() {
         // a short pause before the music comes back up, as after an announcement on board
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-            MainActor.assumeIsolated { self?.playNext() }
+        afterTask?.cancel()
+        afterTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            self?.playNext()
         }
     }
 

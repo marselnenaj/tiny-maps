@@ -1044,7 +1044,7 @@ export function makeFassaden(map, { state, low, keyed, sharp = () => false, bkm 
       if (!ok) return;
       wallP = program(WALL_VS, WALL_FS, UNI); roofP = program(ROOF_VS, ROOF_FS, UNI); footP = program(FOOT_VS, FOOT_FS, UNI);
       if (!ok) return;
-      if (!worker) try { worker = new Worker(BAU, { type: "module" }); worker.onmessage = (e) => done(e.data); worker.onerror = () => { worker = null; for (const c of cells.values()) c.ver = null; sync(); }; } catch { worker = null; }
+      if (!worker) try { worker = new Worker(BAU, { type: "module" }); worker.onmessage = (e) => done(e.data); worker.onerror = () => { try { worker?.terminate(); } catch {} worker = null; jobs.clear(); for (const c of cells.values()) c.ver = null; sync(); }; } catch { worker = null; }
       map.off("sourcedata", onTile); map.off("moveend", onMove);
       map.on("sourcedata", onTile); map.on("moveend", onMove);
       sync();

@@ -745,9 +745,9 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
       if (JSON.stringify(map.getFilter(cap) ?? null) !== JSON.stringify(f ?? null)) map.setFilter(cap, f);
       if ((map.getLayoutProperty(cap, "visibility") || "visible") !== vis) map.setLayoutProperty(cap, "visibility", vis);
     }
-    // (keep trees and roofs over the houses and under the route, also after Vienna's model came in)
+    // (keep trees BEFORE real-roof so they share the active 3D depth pass without extra MSAA depth reload/store!)
     const order = map.getLayersOrder(), rc = order.indexOf("route-casing");
-    if (rc > 1 && map.getLayer("real-trees") && map.getLayer("real-roof") && (order[rc - 1] !== "real-trees" || order[rc - 2] !== "real-roof")) { map.moveLayer("real-roof", "route-casing"); map.moveLayer("real-trees", "route-casing"); }
+    if (rc > 1 && map.getLayer("real-trees") && map.getLayer("real-roof") && (order[rc - 1] !== "real-roof" || order[rc - 2] !== "real-trees")) { map.moveLayer("real-trees", "route-casing"); map.moveLayer("real-roof", "route-casing"); }
     // (our houses under the roofs' pass, which gives their key-coloured tops the photo)
     if (map.getLayer("real-fassaden") && map.getLayer("real-roof")) { const o = map.getLayersOrder(); if (o.indexOf("real-fassaden") > o.indexOf("real-roof")) map.moveLayer("real-fassaden", "real-roof"); }
   }
@@ -918,7 +918,7 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     daylight(false);
   };
   function add() {
-    sky0 = map.getSky?.() ?? null; light0 = map.getLight?.() ?? null;
+    if (sky0 === undefined) { sky0 = map.getSky?.() ?? null; light0 = map.getLight?.() ?? null; }
     if (world && !map.getSource("real-bm")) {
       map.addSource("real-bm", { type: "raster", tiles: [src.BLUE_MARBLE], tileSize: 256, maxzoom: 8, attribution: "" });
       map.addSource("real-s2", { type: "raster", tiles: [src.S2], tileSize: 256, maxzoom: S2_MAX, attribution: "" });
@@ -963,7 +963,7 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
   function remove() {
     clearInterval(timer); timer = 0;
     map.off("styledata", onStyle); map.off("moveend", onMove); map.off("moveend", onDayMove); map.off("sourcedata", onTile);
-    if (state.terrain) { try { map.setTerrain(null); } catch { /* gone already */ } state.terrain = false; state.lift = 0; }
+    if (state.terrain) { try { map.setTerrain(null); } catch { /* gone already */ } state.terrain = false; state.lift = 0; onTerrain?.(false); }
     state.fogOff = false;
     lidsKeyed = null;
     for (const id of ["real-night0", "real-night-6", "real-night-12", "real-night-18", "real-fassaden", "real-trees", "real-roof", "real-grab", "real-aussen", "real-ortho-wien", "real-ortho", "real-ortho-far", "real-s2", "real-bm", ...Object.keys(HOUSES).map(capOf)]) if (map.getLayer(id)) map.removeLayer(id);
@@ -972,6 +972,7 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     restore();
     if (sky0 !== undefined) { try { map.setSky?.(sky0 || {}); } catch { /* as it is */ } }
     if (light0) { try { map.setLight(light0); } catch { /* as it is */ } }
+    sky0 = undefined; light0 = undefined;
     tell({ at: false, wien: false, s2: false, bm: false, nat: [], dem: false });
   }
   return {
